@@ -66,8 +66,11 @@ DRONE_KEYWORDS = (("flycart", "flycart"), ("mini", "mini5pro"), ("fpv", "dji_fpv
 PILOT_KEYWORDS = ("pilot", "flyer", "person", "man_", "human", "character")
 
 # Per-map tweaks (keyed by map id).
-#   scale: uniform scale baked into the exported meshes (source units -> metres)
+#   scale: uniform scale baked into the exported meshes (source units -> metres).
+#       Set from real references measured with tools/survey_map.gd; see the
+#       "Map scale" section of the README for each map's evidence.
 #   spawn: optional [x, y, z] pilot position in Godot coordinates (after scale)
+#   spawn_face: optional [x, z] the pilot faces at spawn (else the most open view)
 #   visual_dissolve: merge coplanar faces of the visual mesh (voxel art),
 #       keeping UV islands and materials intact
 # Other keys are copied to the manifest as-is. The game reads:
@@ -77,20 +80,23 @@ PILOT_KEYWORDS = ("pilot", "flyer", "person", "man_", "human", "character")
 #   facade_detail: procedural window grid (shaders/facade_detail.gdshader)
 MAP_OVERRIDES = {
     # Photogrammetry chunks are authored ~100x too large. Coastal village.
-    "eze_village_france": {"scale": 0.01, "unshaded": True, "surround": "sea"},
+    # x0.0115: parked cars measured 3.9 m (real ~4.4) and bays 2.15 m (real ~2.5).
+    "eze_village_france": {"scale": 0.0115, "unshaded": True, "surround": "sea"},
     # Voxel model: collapse decimation shatters cubes, so no LOD1/LOD2. A
     # planar dissolve merges each flat run of same-coloured cube faces into
     # one polygon instead, which is lossless for voxel art.
     # Its lighting is baked into the EMISSIVE texture (no base colour), so it
     # renders unshaded with that texture as colour, like Sketchfab shows it.
-    "cathedral": {"collision_collapse": False, "collision_voxel": 0.35, "lods": False, "chunk_size": 12.0,
+    # Minecraft build: one block measured 0.30 units, so x3.33 makes 1 block = 1 m.
+    "cathedral": {"scale": 3.333, "collision_collapse": False, "collision_voxel": 0.5, "lods": False, "chunk_size": 40.0,
                   "visual_dissolve": True, "surround": "ground", "unshaded": True,
                   # Diorama: start on its ground facing the building, not on the roof.
                   "spawn_low": True},
-    # Miniature city (~8 x 11 units); x250 puts the tallest towers near 500 m.
+    # Lower Manhattan (~8 x 11 units). x180: 40 Wall Street's tip at 283 m and
+    # Castle Clinton -> Alfred E. Smith Houses at 1.7 km both give x0.72 of 250.
     # Its single 4096 px atlas is ~0.5 px/m, so the game adds procedural
     # window detail (shaders/facade_detail.gdshader). Manhattan is an island.
-    "new_york_city_manhattan": {"scale": 250.0, "facade_detail": True, "surround": "sea"},
+    "new_york_city_manhattan": {"scale": 180.0, "facade_detail": True, "surround": "sea"},
     # Island in a square lake: open water past the lake's edge hides the square.
     # Only ~200 m across, so distance LODs never kick in: five 120k-tri rocks
     # alone are 600k tris. Decimate the heavy meshes to fit a Quest budget.
@@ -102,8 +108,17 @@ MAP_OVERRIDES = {
     # "night" gives it a night sky in game.
     "osaka_downtown": {"scale": 12.0, "unshaded": True, "surround": "ground", "visual_tris": 350_000,
                        "night": True},
-    "leipzig_industrial_area": {"unshaded": True, "surround": "ground", "visual_tris": 350_000},
+    # From drone video (no real scale). x2.4: parked cars 1.9 units (real 4.4 m),
+    # Gruenderzeit storeys 1.27 units (real ~3.2 m).
+    "leipzig_industrial_area": {"scale": 2.4, "unshaded": True, "surround": "ground", "visual_tris": 350_000},
     "castle_of_loarre": {"unshaded": True, "surround": "ground", "visual_tris": 450_000},
+    # Drone photogrammetry of real buildings with published sizes; scale is
+    # set from those (see README "Map scale").
+    # x135: church ~60 cm long in source units against 80 m real; nave parapet
+    # agrees (32.5 m nave).
+    "monastery_of_batalha": {"scale": 135.0, "spawn": [-85.0, 6.33, -35.0], "spawn_face": [-11.0, -13.0], "unshaded": True, "surround": "ground", "visual_tris": 400_000},
+    # x0.65: keep + stone base measured 73 units, real 47.5 m.
+    "kokura_castle": {"scale": 0.65, "spawn": [10.0, 17.1, -50.0], "spawn_face": [57.0, -54.0], "unshaded": True, "surround": "ground", "visual_tris": 450_000},
 }
 
 # Objects we never keep (we render our own sky).

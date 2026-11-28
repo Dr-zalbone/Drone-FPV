@@ -344,7 +344,11 @@ func _finish_loading(map: Node3D, entry: Dictionary) -> void:
 	elif entry.has("spawn"):
 		var s: Array = entry.spawn
 		var at := Vector3(s[0], s[1], s[2])
-		pilot_xf = Transform3D(Basis(Vector3.UP, WorldBuilder.open_yaw(space, at + Vector3(0, 1.6, 0))), at)
+		var yaw := WorldBuilder.open_yaw(space, at + Vector3(0, 1.6, 0))
+		if entry.has("spawn_face"):
+			var f: Array = entry.spawn_face
+			yaw = atan2(-(float(f[0]) - at.x), -(float(f[1]) - at.z))
+		pilot_xf = Transform3D(Basis(Vector3.UP, yaw), at)
 	else:
 		pilot_xf = WorldBuilder.find_pilot_spawn(space, bounds, entry.get("spawn_low", false))
 	if entry.has("surround"):

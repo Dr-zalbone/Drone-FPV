@@ -31,6 +31,16 @@
   },
   {
     "kind": "map",
+    "id": "kokura_castle",
+    "title": "Kokura Castle",
+    "author": "avatta",
+    "site": "Sketchfab",
+    "source_file": "kokura_castle_attribution-avatta_on_sketchfab",
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/aba23531911c45439067a6e0aaccad07"
+  },
+  {
+    "kind": "map",
     "id": "lakeside_exterior_scene",
     "title": "Lakeside - Exterior Scene",
     "author": "aurelien martel",
@@ -48,6 +58,16 @@
     "source_file": "leipzig_industrial_area_attribution-333DDD_on_sketchfab",
     "license": "CC BY 4.0",
     "url": "https://sketchfab.com/3d-models/0f7a50194345495984458bb4c5e562ba"
+  },
+  {
+    "kind": "map",
+    "id": "monastery_of_batalha",
+    "title": "Monastery Of Batalha",
+    "author": "shahriyarshahrabi",
+    "site": "Sketchfab",
+    "source_file": "monastery_of_batalha_attribution-shahriyarshahrabi_on_sketchfab",
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/76b0b60b24aa471c9d0cf719db236045"
   },
   {
     "kind": "map",

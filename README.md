@@ -132,12 +132,33 @@ OpenXR is switched off for Windows runs (`xr/openxr/enabled.windows=false` in `p
 | Osaka downtown (night) | [matousekfoto on Sketchfab](https://sketchfab.com/3d-models/53e0980d555a4af6b921cc00c208e4a3) | CC BY 4.0 |
 | Leipzig industrial area | [333DDD on Sketchfab](https://sketchfab.com/3d-models/0f7a50194345495984458bb4c5e562ba) | CC BY 4.0 |
 | Castle of Loarre | [matousekfoto on Sketchfab](https://sketchfab.com/3d-models/2876fc98a198429ca34ea7f0a2dae014) | Sketchfab Free Standard |
+| Monastery of Batalha | [shahriyarshahrabi on Sketchfab](https://sketchfab.com/3d-models/76b0b60b24aa471c9d0cf719db236045) | CC BY 4.0 |
+| Kokura Castle | [avatta on Sketchfab](https://sketchfab.com/3d-models/aba23531911c45439067a6e0aaccad07) | CC BY 4.0 |
 | Valley Town (built-in) | generated in code (`scripts/world/test_field.gd`) | — |
 
 The pilot starts on a **lookout**: a raised, flat spot with a wide view near the middle of the map, facing into the map, with flat ground for the drone close by (`WorldBuilder.find_pilot_spawn`). Dioramas such as the Cathedral set `spawn_low` instead: the pilot stands on the diorama's ground, facing the building.
 
 The Cathedral's lighting is baked into its **emissive** texture (it has no base colour). With `unshaded`, `MapDressing` uses that texture as the colour, as Sketchfab shows it; lit, it would render almost white.
 Maps with `surround` in their manifest entry get a sea or ground plane out to the horizon, so there is no grey void past the scanned area (`MapDressing`).
+
+## Map scale
+
+Scanned maps come in arbitrary units. Models built from drone video carry no real-world scale at all. Each map's `scale` in `tools/process_models.py` is therefore set from real references, and at least two references must agree:
+
+| Map | Scale | Evidence |
+|---|---|---|
+| Cathedral | ×3.33 | Minecraft build. One block measured 0.30 units, so ×3.33 makes 1 block = 1 m. |
+| Èze | ×0.0115 | Parked cars 3.9 m and bays 2.15 m at ×0.01, against real ~4.4 m and ~2.5 m. |
+| Leipzig | ×2.4 | Cars 1.9 units (real 4.4 m). Storeys of the old apartment blocks 1.27 units (real ~3.2 m). |
+| Manhattan | ×180 | 40 Wall Street's tip, 283 m real, and Castle Clinton to the Alfred E. Smith Houses, 1.7 km real, both gave ×0.72 of the old ×250. |
+| Batalha | ×135 | Church length about 80 m and nave about 32.5 m. |
+| Kokura | ×0.65 | Keep with its stone base, 47.5 m real, measured 73 units. |
+| Loarre | ×1 | Wall towers 3–4 m across (real 3.2–4.5 m). Outer wall loop 170–200 m (real 172–200 m). |
+| Osaka | ×12 | Tower floors about 4.8 m and rooftop helipad about 16 m disagree only slightly, around ×1 of the current scale. |
+
+`tools/survey_map.gd` renders orthographic top and side views with a labelled metre grid for this. It needs a window: `godot --path . --script res://tools/survey_map.gd -- <map_id> <out_dir> [scale] [cx cz half]`.
+In the game, the pause menu's **📏 Measure** tape checks doors, storeys and cars directly.
+`run_tests.gd` checks every map's size against the table, so a scale change cannot slip in unnoticed.
 
 ## Adding models
 

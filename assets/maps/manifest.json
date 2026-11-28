@@ -29,20 +29,20 @@
     "scene": "res://assets/maps/cathedral.glb",
     "bounds": {
       "min": [
-        -15.747098922729492,
-        -20.21997833251953,
-        -18.670814514160156
+        -52.48508071899414,
+        -67.3931884765625,
+        -62.22981643676758
       ],
       "max": [
-        15.747098922729492,
-        25.071685791015625,
-        18.82228660583496
+        52.48508071899414,
+        83.56390380859375,
+        62.73468780517578
       ]
     },
     "visual_tris": 826045,
-    "collision_tris": 393058,
-    "chunks": 12,
-    "chunk_size": 12.0,
+    "collision_tris": 1080326,
+    "chunks": 19,
+    "chunk_size": 40.0,
     "lods": false,
     "surround": "ground",
     "unshaded": true,
@@ -54,23 +54,56 @@
     "scene": "res://assets/maps/eze_village_france.glb",
     "bounds": {
       "min": [
-        -380.2102966308594,
-        -108.59501647949219,
-        -295.8264465332031
+        -437.2418212890625,
+        -124.88426971435547,
+        -340.2004089355469
       ],
       "max": [
-        255.4830322265625,
-        154.311279296875,
-        257.58782958984375
+        293.80548095703125,
+        177.45797729492188,
+        296.2259826660156
       ]
     },
     "visual_tris": 299980,
     "collision_tris": 60000,
-    "chunks": 144,
+    "chunks": 186,
     "chunk_size": 48.0,
     "lods": true,
     "unshaded": true,
     "surround": "sea"
+  },
+  {
+    "id": "kokura_castle",
+    "title": "Kokura Castle",
+    "scene": "res://assets/maps/kokura_castle.glb",
+    "bounds": {
+      "min": [
+        -0.026737213134765625,
+        -0.1158447265625,
+        -95.15816497802734
+      ],
+      "max": [
+        96.19667053222656,
+        54.25775909423828,
+        0.047344207763671875
+      ]
+    },
+    "visual_tris": 449991,
+    "collision_tris": 70705,
+    "chunks": 6,
+    "chunk_size": 48.0,
+    "lods": true,
+    "unshaded": true,
+    "surround": "ground",
+    "spawn": [
+      10.0,
+      17.1,
+      -50.0
+    ],
+    "spawn_face": [
+      57.0,
+      -54.0
+    ]
   },
   {
     "id": "lakeside_exterior_scene",
@@ -101,23 +134,56 @@
     "scene": "res://assets/maps/leipzig_industrial_area.glb",
     "bounds": {
       "min": [
-        -47.517921447753906,
-        -4.355041980743408,
-        -31.617630004882812
+        -114.04301452636719,
+        -10.452102661132812,
+        -75.88232421875
       ],
       "max": [
-        41.82124710083008,
-        8.926017761230469,
-        37.2982063293457
+        100.37100219726562,
+        21.42244529724121,
+        89.51570129394531
       ]
     },
     "visual_tris": 349988,
-    "collision_tris": 59999,
-    "chunks": 4,
+    "collision_tris": 59998,
+    "chunks": 20,
     "chunk_size": 48.0,
     "lods": true,
     "unshaded": true,
     "surround": "ground"
+  },
+  {
+    "id": "monastery_of_batalha",
+    "title": "Monastery Of Batalha",
+    "scene": "res://assets/maps/monastery_of_batalha.glb",
+    "bounds": {
+      "min": [
+        -126.41510009765625,
+        3.0560951232910156,
+        -92.00858306884766
+      ],
+      "max": [
+        122.58067321777344,
+        59.72528839111328,
+        120.29621124267578
+      ]
+    },
+    "visual_tris": 399991,
+    "collision_tris": 59999,
+    "chunks": 25,
+    "chunk_size": 48.0,
+    "lods": true,
+    "unshaded": true,
+    "surround": "ground",
+    "spawn": [
+      -85.0,
+      6.33,
+      -35.0
+    ],
+    "spawn_face": [
+      -11.0,
+      -13.0
+    ]
   },
   {
     "id": "new_york_city_manhattan",
@@ -125,20 +191,20 @@
     "scene": "res://assets/maps/new_york_city_manhattan.glb",
     "bounds": {
       "min": [
-        -975.3317260742188,
-        -415.6585998535156,
-        -1501.0172119140625
+        -702.2388305664062,
+        -299.274169921875,
+        -1080.7322998046875
       ],
       "max": [
-        1042.7103271484375,
-        141.16107177734375,
-        1480.7900390625
+        750.7514038085938,
+        101.6359634399414,
+        1066.1688232421875
       ]
     },
     "visual_tris": 336554,
-    "collision_tris": 225010,
+    "collision_tris": 225008,
     "chunks": 135,
-    "chunk_size": 186.36295318603516,
+    "chunk_size": 134.1813201904297,
     "lods": true,
     "facade_detail": true,
     "surround": "sea"

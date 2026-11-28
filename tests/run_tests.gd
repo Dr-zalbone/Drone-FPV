@@ -33,6 +33,7 @@ func _run() -> void:
 	await _test_fpv_look_steers()
 	await _test_drone_physics()
 	_test_drone_models()
+	_test_map_scale()
 	_test_menu_info()
 	_test_game_weather()
 	await _test_wind_and_lightning()
@@ -562,3 +563,39 @@ func _test_wind_and_lightning() -> void:
 	check(WeatherPhysics.lightning_rate(WeatherState.preset(WeatherState.Preset.THUNDERSTORM), 30.0) == 0.0, "no strikes low down")
 	d.queue_free()
 	world.queue_free()
+
+
+## Map sizes after scaling (tools/process_models.py "scale"), from real
+## references measured with tools/survey_map.gd. Catches scale regressions.
+const MAP_SIZES := {
+	"cathedral": Vector3(105, 151, 125),               # 1 Minecraft block = 1 m
+	"eze_village_france": Vector3(731, 304, 638),      # cars / parking bays
+	"leipzig_industrial_area": Vector3(214, 32, 165),  # cars / storeys
+	"new_york_city_manhattan": Vector3(1453, 401, 2147),  # 40 Wall St 283 m
+	"monastery_of_batalha": Vector3(249, 57, 212),     # church 80 m, nave 32.5 m
+	"kokura_castle": Vector3(97, 55, 95),              # keep + base 47.5 m
+	"castle_of_loarre": Vector3(220, 75, 182),         # towers / wall loop
+	"osaka_downtown": Vector3(589, 201, 706),          # tower floors / helipad
+}
+
+
+func _test_map_scale() -> void:
+	var game: Node = root.get_node("Game")
+	for id: String in MAP_SIZES:
+		var entry: Dictionary = {}
+		for m: Dictionary in game.maps:
+			if m.get("id", "") == id:
+				entry = m
+		check(not entry.is_empty(), "map %s in manifest" % id)
+		if entry.is_empty():
+			continue
+		var mn: Array = entry.bounds.min
+		var mx: Array = entry.bounds.max
+		var size := Vector3(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2])
+		var want: Vector3 = MAP_SIZES[id]
+		var ok := true
+		for i in 3:
+			ok = ok and absf(size[i] - want[i]) <= want[i] * 0.05
+		check(ok, "%s size %s ~ %s" % [id, size, want])
+	check(game.MAP_LOCATIONS.has("monastery_of_batalha") and game.MAP_LOCATIONS.has("kokura_castle"), "new maps have live-weather locations")
+

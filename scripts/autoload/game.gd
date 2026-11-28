@@ -23,6 +23,8 @@ const MAP_LOCATIONS := {
 	"leipzig_industrial_area": {"name": "Leipzig, Germany", "lat": 51.3397, "lon": 12.3731},
 	"new_york_city_manhattan": {"name": "Manhattan, New York", "lat": 40.758, "lon": -73.9855},
 	"osaka_downtown": {"name": "Osaka, Japan", "lat": 34.6937, "lon": 135.5023},
+	"monastery_of_batalha": {"name": "Batalha, Portugal", "lat": 39.6593, "lon": -8.8256},
+	"kokura_castle": {"name": "Kitakyushu, Japan", "lat": 33.8847, "lon": 130.8742},
 }
 
 var maps: Array[Dictionary] = []

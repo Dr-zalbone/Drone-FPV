@@ -1,0 +1,45 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://ci2a0ig52weqm"
+path.bptc="res://.godot/imported/kokura_castle_mat0_baseColor.webp-f7c8dedfcaffd02f4cb8110e7d0b0f80.bptc.ctex"
+path.astc="res://.godot/imported/kokura_castle_mat0_baseColor.webp-f7c8dedfcaffd02f4cb8110e7d0b0f80.astc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "a7fec27725b9e38c3e7c8fc762f479c7"
+}
+
+[deps]
+
+source_file="res://assets/maps/kokura_castle_mat0_baseColor.webp"
+dest_files=["res://.godot/imported/kokura_castle_mat0_baseColor.webp-f7c8dedfcaffd02f4cb8110e7d0b0f80.bptc.ctex", "res://.godot/imported/kokura_castle_mat0_baseColor.webp-f7c8dedfcaffd02f4cb8110e7d0b0f80.astc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0
