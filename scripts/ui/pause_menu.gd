@@ -9,6 +9,8 @@ signal exit_requested
 signal restart_mission_requested
 ## Swap to the previous/next drone (only while the drone is landed).
 signal swap_drone_requested(dir: int)
+## Open the measuring tape (map scale checks).
+signal measure_requested
 
 ## Set by main while a race course exists.
 var course: RaceCourse
@@ -104,6 +106,7 @@ func _ready() -> void:
 	root.add_child(row)
 	add_button(row, "Main menu", func() -> void: exit_requested.emit()).custom_minimum_size = Vector2(220, 72)
 	add_button(row, "Reset drone", func() -> void: reset_requested.emit()).custom_minimum_size = Vector2(220, 72)
+	add_button(row, "📏 Measure", func() -> void: measure_requested.emit()).custom_minimum_size = Vector2(200, 72)
 	var resume := add_button(row, "RESUME  ▶", func() -> void: resume_requested.emit(), &"PrimaryButton")
 	resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	resume.custom_minimum_size = Vector2(0, 72)

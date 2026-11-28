@@ -36,6 +36,9 @@ var _showcase: Node3D
 var _showcase_visual: Node3D
 var _showcase_id := &""
 var _kill_y := -500.0
+var tape: MeasureTape
+## Paused with the measuring tape out instead of the pause panel.
+var _measuring := false
 
 
 func _ready() -> void:
@@ -62,6 +65,10 @@ func _ready() -> void:
 	pointer = UIPointer.new()
 	pointer.rig = rig
 	add_child(pointer)
+	tape = MeasureTape.new()
+	tape.name = "MeasureTape"
+	tape.rig = rig
+	add_child(tape)
 
 	main_menu = MainMenu.new()
 	main_menu.start_requested.connect(_start_game)
@@ -83,6 +90,7 @@ func _ready() -> void:
 			rig.hud.toast("Run restarted - fly through START", 2.5))
 	pause_menu.can_swap_drone = func() -> bool: return _drone != null and _drone.landed
 	pause_menu.swap_drone_requested.connect(_swap_drone)
+	pause_menu.measure_requested.connect(_start_measuring)
 	pause_panel = Panel3D.new(pause_menu, Vector2(1.6, 1.14), Vector2i(1360, 970))
 	pause_panel.visible = false
 	add_child(pause_panel)
@@ -477,6 +485,8 @@ func _set_night(night: bool) -> void:
 
 func _exit_to_menu() -> void:
 	get_tree().paused = false
+	_measuring = false
+	tape.active = false
 	_clear_weather()
 	_course = null
 	rig.hud.course = null
@@ -547,7 +557,25 @@ func _resume() -> void:
 	Game.save_settings()
 
 
+func _start_measuring() -> void:
+	if state != State.PAUSED:
+		return
+	_measuring = true
+	pause_panel.visible = false
+	tape.active = true
+
+
+func _stop_measuring() -> void:
+	_measuring = false
+	tape.active = false
+	pause_panel.visible = true
+	pause_panel.face_camera(rig.camera, 1.5, 0.1)
+
+
 func _toggle_pause() -> void:
+	if _measuring:
+		_stop_measuring()
+		return
 	if state == State.PLAYING:
 		_pause()
 	elif state == State.PAUSED:
@@ -591,7 +619,10 @@ func _on_left_button(button: String) -> void:
 func _on_right_button(button: String) -> void:
 	match button:
 		"trigger_click":
-			pointer.click(true)
+			if _measuring:
+				tape.click(true)
+			else:
+				pointer.click(true)
 		"ax_button":
 			_handle_action(&"cycle_flight_mode")
 		"by_button":
@@ -619,7 +650,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 			if mb.button_index == MOUSE_BUTTON_LEFT:
-				pointer.click(mb.pressed)
+				if _measuring:
+					tape.click(mb.pressed)
+				else:
+					pointer.click(mb.pressed)
 			elif mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 				pointer.scroll(mb.button_index == MOUSE_BUTTON_WHEEL_UP)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_MIDDLE:

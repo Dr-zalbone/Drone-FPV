@@ -85,6 +85,12 @@ In the pause menu, you can also turn on "FPV horizon tilts with drone" (real gog
 While paused, the view holds still, so the pause menu stays put in the world.
 Menus draw on top of the world, so terrain and buildings never cut into them.
 
+**Measuring tape.** Pause, then press **📏 Measure**.
+- Point at the world with the right controller (or the mouse) and click two spots.
+- It shows the distance, with its vertical (↕) and horizontal (↔) parts. A third click starts over.
+- Menu or Esc goes back to the pause menu.
+- Use it to check map scale: a door should be about 2.1 m, a storey 3–3.5 m, a car about 4.5 m.
+
 **Landing.** The drone counts as landed when it rests upright on the ground, still, with the throttle off, for 0.6 s.
 - If it lands 8 m or more from the pilot, the pilot walks over and stands next to it, facing it, so the Flyer view picks it up there.
 - While it is landed, the pause menu's **Drone** row swaps it in place for another drone. In the air the row shows "Land the drone to swap it".
@@ -285,6 +291,7 @@ flatpak run --filesystem=$PWD org.godotengine.Godot --headless --path . --script
 - `test_weather.gd`: Open-Meteo parsing, wind/gust/drag math, lightning odds.
 - `test_weather_fx.gd`: rain, storm sky, bolts.
 - `test_race.gd`: ring logic, crossing math, records, and a full simulated run of the Valley course.
+- `test_measure.gd`: the measuring tape (text, clicks, pause-menu flow).
 - `test_landing.gd`: landing detection, the pilot walking over, and swapping drones (main scene).
 - `course_probe.gd` checks that every Valley ring opening and the straight path to the next ring are clear of terrain and buildings.
 - `screenshot_ui.gd` and `render_drones.gd` need a window. They save menu, loading, storm and drone images: `-- <out_dir>`.
