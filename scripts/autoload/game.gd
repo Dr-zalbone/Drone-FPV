@@ -4,12 +4,26 @@ extends Node
 signal view_mode_changed(mode: int)
 signal flight_mode_changed(mode: int)
 signal quality_changed
+## Weather selection or live data changed (main applies it to the world).
+signal weather_changed
+## Live weather fetch finished: ok, message for the menu.
+signal weather_status(ok: bool, text: String)
 
 const MAP_MANIFEST := "res://assets/maps/manifest.json"
 const CREDITS_FILE := "res://assets/credits.json"
 const SETTINGS_FILE := "user://settings.cfg"
 
 const VM := GameEnums.ViewMode
+const WP := WeatherState.Preset
+
+## Real-world coordinates of the scanned maps, for live weather.
+const MAP_LOCATIONS := {
+	"castle_of_loarre": {"name": "Loarre, Spain", "lat": 42.3256, "lon": -0.6117},
+	"eze_village_france": {"name": "Eze, France", "lat": 43.7275, "lon": 7.3617},
+	"leipzig_industrial_area": {"name": "Leipzig, Germany", "lat": 51.3397, "lon": 12.3731},
+	"new_york_city_manhattan": {"name": "Manhattan, New York", "lat": 40.758, "lon": -73.9855},
+	"osaka_downtown": {"name": "Osaka, Japan", "lat": 34.6937, "lon": 135.5023},
+}
 
 var maps: Array[Dictionary] = []
 var credits: Array[Dictionary] = []
@@ -24,6 +38,15 @@ var fpv_follow_attitude := false
 var show_flight_data := true
 var is_vr := false
 var quality: int = GameEnums.Quality.MEDIUM
+## Weather preset (WeatherState.Preset). LIVE uses live_weather.
+var weather_preset: int = WP.CLEAR
+## Live weather place: -1 = the map's real location (if it has one),
+## otherwise an index into WeatherService.CITIES.
+var weather_place := -1
+var live_weather: WeatherState
+## Built-in Valley Town: ring time-trial on/off.
+var mission_enabled := true
+var weather_service: WeatherService
 
 
 func _ready() -> void:
@@ -31,6 +54,12 @@ func _ready() -> void:
 	maps = _load_json_array(MAP_MANIFEST)
 	maps.append({"id": "test_field", "title": "Valley Town (built-in)", "scene": "", "surround": "ground"})
 	credits = _load_json_array(CREDITS_FILE)
+	weather_service = WeatherService.new()
+	weather_service.name = "WeatherService"
+	add_child(weather_service)
+	weather_service.fetched.connect(_on_weather_fetched)
+	weather_service.failed.connect(func(reason: String) -> void:
+		weather_status.emit(false, "Could not get live weather: " + reason))
 	_load_settings()
 
 
@@ -98,6 +127,72 @@ func cycle_quality(dir := 1) -> void:
 	quality_changed.emit()
 
 
+# --------------------------------------------------------------------------
+# Weather
+# --------------------------------------------------------------------------
+## The weather to fly in now. LIVE without data yet falls back to clear.
+func current_weather() -> WeatherState:
+	if weather_preset == WP.LIVE:
+		return live_weather if live_weather else WeatherState.preset(WP.CLEAR)
+	return WeatherState.preset(weather_preset)
+
+
+func cycle_weather(dir := 1) -> void:
+	weather_preset = posmod(weather_preset + dir, WeatherState.PRESET_NAMES.size())
+	if weather_preset == WP.LIVE and live_weather == null:
+		fetch_live_weather()
+	weather_changed.emit()
+
+
+## Places to pick from: the map's own location first (when known), then cities.
+func weather_places() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var loc: Dictionary = MAP_LOCATIONS.get(current_map().get("id", ""), {})
+	if not loc.is_empty():
+		var here := loc.duplicate()
+		here["name"] = "Map location (%s)" % loc.name
+		out.append(here)
+	out.append_array(WeatherService.CITIES)
+	return out
+
+
+func current_place() -> Dictionary:
+	var places := weather_places()
+	var has_map := MAP_LOCATIONS.has(current_map().get("id", ""))
+	var i := weather_place
+	if i < 0:
+		i = 0
+	elif has_map:
+		i += 1
+	return places[clampi(i, 0, places.size() - 1)]
+
+
+func cycle_weather_place(dir := 1) -> void:
+	var count := WeatherService.CITIES.size()
+	var has_map := MAP_LOCATIONS.has(current_map().get("id", ""))
+	var lo := -1 if has_map else 0
+	var i := maxi(weather_place, lo) + dir
+	if i >= count:
+		i = lo
+	elif i < lo:
+		i = count - 1
+	weather_place = i
+	live_weather = null
+
+
+func fetch_live_weather() -> void:
+	var p := current_place()
+	weather_status.emit(true, "Fetching weather for %s..." % p.name)
+	weather_service.fetch(p.lat, p.lon, p.name)
+
+
+func _on_weather_fetched(state: WeatherState) -> void:
+	live_weather = state
+	weather_status.emit(true, "%s: %s" % [state.location_name, state.describe()])
+	if weather_preset == WP.LIVE:
+		weather_changed.emit()
+
+
 func credits_text() -> String:
 	var lines: PackedStringArray = []
 	var sections := {"map": "Worlds", "drone": "Drones", "pilot": "Pilot"}
@@ -127,6 +222,9 @@ func save_settings() -> void:
 	cfg.set_value("game", "quality", quality)
 	cfg.set_value("view", "fpv_attitude", fpv_follow_attitude)
 	cfg.set_value("view", "flight_data", show_flight_data)
+	cfg.set_value("weather", "preset", weather_preset)
+	cfg.set_value("weather", "place", weather_place)
+	cfg.set_value("game", "mission", mission_enabled)
 	cfg.save(SETTINGS_FILE)
 
 
@@ -143,6 +241,9 @@ func _load_settings() -> void:
 	quality = clampi(cfg.get_value("game", "quality", quality), 0, GameEnums.QUALITY_NAMES.size() - 1)
 	fpv_follow_attitude = cfg.get_value("view", "fpv_attitude", fpv_follow_attitude)
 	show_flight_data = cfg.get_value("view", "flight_data", show_flight_data)
+	weather_preset = clampi(cfg.get_value("weather", "preset", weather_preset), 0, WeatherState.PRESET_NAMES.size() - 1)
+	weather_place = cfg.get_value("weather", "place", weather_place)
+	mission_enabled = cfg.get_value("game", "mission", mission_enabled)
 	set_drone(selected_drone)
 
 

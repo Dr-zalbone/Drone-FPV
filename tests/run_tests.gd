@@ -32,6 +32,10 @@ func _run() -> void:
 	_test_fpv_look_math()
 	await _test_fpv_look_steers()
 	await _test_drone_physics()
+	_test_drone_models()
+	_test_menu_info()
+	_test_game_weather()
+	await _test_wind_and_lightning()
 	print("\nRESULT: %d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -404,4 +408,157 @@ func _test_drone_physics() -> void:
 		await physics_frame
 	check(drone.global_basis.y.dot(Vector3.UP) < 0.9, "manual roll rotates freely")
 	drone.queue_free()
+	world.queue_free()
+
+
+# --------------------------------------------------------------------------
+# v5.0: drone models, menus, weather and missions working together
+# --------------------------------------------------------------------------
+func _test_drone_models() -> void:
+	# Real sizes (with props, m): Mini 5 Pro 0.304 x 0.380, DJI FPV 0.255 x 0.312, FlyCart 30 2.8 x 3.085.
+	var want := {&"mini5pro": [0.38, 4], &"dji_fpv": [0.31, 4], &"flycart": [3.1, 8]}
+	for id: StringName in want:
+		var spec := DroneCatalog.get_spec(id)
+		var vis := DroneVisual.build(spec)
+		var props := DroneVisual.find_props(vis)
+		check(props.size() == want[id][1], "%s has %d props (%d)" % [id, want[id][1], props.size()])
+		var box := AABB()
+		var first := true
+		for mi: MeshInstance3D in vis.find_children("*", "MeshInstance3D", true, false):
+			var xf := DroneVisual._relative_transform(vis, mi)
+			box = xf * mi.get_aabb() if first else box.merge(xf * mi.get_aabb())
+			first = false
+		var width := maxf(box.size.x, box.size.z)
+		check(absf(width - want[id][0]) < want[id][0] * 0.15, "%s width %.3f m ~ real %.3f" % [id, width, want[id][0]])
+		check(box.position.y > -spec.body_size.y * 0.5 - 0.02, "%s sits on its collision box (bottom %.3f)" % [id, box.position.y])
+		check(vis.has_meta(DroneVisual.BLUR_META), "%s has prop blur materials" % id)
+		var mats: Array = vis.get_meta(DroneVisual.BLUR_META)
+		DroneVisual.set_prop_blur(vis, 1.0)
+		var blur_on: float = (mats[1] as StandardMaterial3D).albedo_color.a
+		DroneVisual.set_prop_blur(vis, 0.0)
+		check(blur_on > 0.2 and (mats[1] as StandardMaterial3D).albedo_color.a == 0.0, "%s blur disc fades with speed" % id)
+		# Draw calls stay low for Quest: few batched meshes besides the props.
+		var batched := vis.get_children().filter(func(c: Node) -> bool: return c is MeshInstance3D).size()
+		check(batched <= 10, "%s body is %d batched meshes" % [id, batched])
+		vis.free()
+	# Blob shells face outwards and wind like Godot's own primitives.
+	var blob := MeshKit.blob(Vector3(1, 0.5, 2), 3.0)
+	var arr := blob.surface_get_arrays(0)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var outward := 0
+	for i in verts.size():
+		if verts[i].dot(normals[i]) > 0.0:
+			outward += 1
+	check(outward == verts.size(), "blob normals outward (%d/%d)" % [outward, verts.size()])
+	var sphere := MeshKit.sphere(1.0).get_mesh_arrays()
+	var sv: PackedVector3Array = sphere[Mesh.ARRAY_VERTEX]
+	var si: PackedInt32Array = sphere[Mesh.ARRAY_INDEX]
+	var bi: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var ref_sign := 0.0
+	for t in range(0, si.size(), 3):
+		var c0 := (sv[si[t + 1]] - sv[si[t]]).cross(sv[si[t + 2]] - sv[si[t]])
+		if c0.length() > 1e-6:
+			ref_sign = signf(c0.dot(sv[si[t]] + sv[si[t + 1]] + sv[si[t + 2]]))
+			break
+	var ok := true
+	for t in range(0, bi.size(), 3):
+		var a := verts[bi[t]]
+		var c := (verts[bi[t + 1]] - a).cross(verts[bi[t + 2]] - a)
+		if c.length() > 1e-9 and signf(c.dot(a + verts[bi[t + 1]] + verts[bi[t + 2]])) != ref_sign:
+			ok = false
+			break
+	check(ok, "blob winding matches Godot's SphereMesh")
+
+
+func _test_menu_info() -> void:
+	var cart := DroneCatalog.get_spec(&"flycart")
+	var mini := DroneCatalog.get_spec(&"mini5pro")
+	var fpv := DroneCatalog.get_spec(&"dji_fpv")
+	# DJI rates the FlyCart 30 for 12 m/s wind; the Mini series for 10.7 m/s.
+	check(absf(MenuInfo.wind_limit(cart) - 12.0) < 2.0, "FlyCart wind limit ~12 m/s (%.1f)" % MenuInfo.wind_limit(cart))
+	check(MenuInfo.wind_limit(mini) > 9.0 and MenuInfo.wind_limit(mini) < MenuInfo.wind_limit(fpv), "Mini holds less wind than FPV")
+	check(MenuInfo.top_speed(fpv) == 39.0 and MenuInfo.top_speed(mini) == 18.0, "top speeds")
+	check(MenuInfo.ease(mini) > MenuInfo.ease(fpv), "Mini easier than FPV")
+	check(MenuInfo.agility(fpv) > MenuInfo.agility(cart), "FPV more agile than FlyCart")
+	check(MenuInfo.map_size_text({}) == "1.4 × 1.4 km", "valley size text")
+	check(MenuInfo.map_size_text({"bounds": {"min": [0, 0, 0], "max": [200, 30, 100]}}) == "200 × 100 m, 30 m tall", "map size text")
+	var fast := RaceCourse.valley_medals(39.0)
+	var slow := RaceCourse.valley_medals(MenuInfo.top_speed(cart))
+	check(fast[0] < fast[1] and fast[1] < fast[2], "medals ordered")
+	check(slow[0] > fast[0] * 2.0, "slow drones get more time (%.1f vs %.1f)" % [slow[0], fast[0]])
+	for id in ["castle_of_loarre", "test_field"]:
+		check(MenuBase.load_preview(id) != null, "preview image for %s" % id)
+
+
+func _test_game_weather() -> void:
+	var game: Node = root.get_node("Game")
+	var saved: Array = [game.weather_preset, game.weather_place, game.live_weather, game.selected_map]
+	game.weather_preset = WeatherState.Preset.THUNDERSTORM
+	check(game.current_weather().thunderstorm, "preset weather used")
+	game.weather_preset = WeatherState.Preset.LIVE
+	game.live_weather = null
+	check(not game.current_weather().thunderstorm and game.current_weather().wind_speed == 0.0, "live without data = clear")
+	var live := WeatherService.parse_open_meteo({"current": {"wind_speed_10m": 7.0, "weather_code": 95}}, "Here")
+	game.live_weather = live
+	check(game.current_weather() == live, "live data used")
+	# Places: a scanned map adds its own location in front of the city list.
+	var castle := -1
+	for i in game.maps.size():
+		if game.maps[i].get("id", "") == "castle_of_loarre":
+			castle = i
+	game.selected_map = castle
+	game.weather_place = -1
+	check(String(game.current_place().name).contains("Loarre"), "map location first")
+	var seen := {}
+	for i in WeatherService.CITIES.size() + 1:
+		seen[game.current_place().name] = true
+		game.cycle_weather_place(1)
+	check(seen.size() == WeatherService.CITIES.size() + 1 and game.weather_place == -1, "places cycle through all and wrap")
+	game.selected_map = game.maps.size() - 1
+	game.weather_place = -1
+	check(game.current_place().name == WeatherService.CITIES[0].name, "valley (no location) starts at first city")
+	game.weather_preset = saved[0]
+	game.weather_place = saved[1]
+	game.live_weather = saved[2]
+	game.selected_map = saved[3]
+
+
+func _test_wind_and_lightning() -> void:
+	var world := WorldBuilder.make_test_field()
+	root.add_child(world)
+	var results := {}
+	for windy in [false, true]:
+		var drone := Drone.new()
+		root.add_child(drone)
+		drone.setup(DroneCatalog.get_spec(&"mini5pro"), Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 0)), -100.0)
+		if windy:
+			drone.weather = WeatherState.preset(WeatherState.Preset.WINDY)
+		drone.input = Vector4(0, 1, 0, 0)
+		for i in 90:
+			await physics_frame
+		drone.input = Vector4.ZERO
+		var start := drone.global_position
+		for i in 270:
+			await physics_frame
+		var drift := (drone.global_position - start) * Vector3(1, 0, 1)
+		results[windy] = drift
+		if windy:
+			check(drone.wind.length() > 5.0, "wind felt at the drone (%.1f m/s)" % drone.wind.length())
+			check(drone.height_agl > 1.0, "height above ground measured (%.1f)" % drone.height_agl)
+		drone.queue_free()
+	var downwind := WeatherState.preset(WeatherState.Preset.WINDY).wind_direction()
+	check((results[false] as Vector3).length() < 0.5, "no drift in still air (%.2f)" % (results[false] as Vector3).length())
+	check((results[true] as Vector3).dot(downwind) > 1.0, "wind pushes the Mini downwind (%.2f m)" % (results[true] as Vector3).dot(downwind))
+	# Lightning: a strike downs the drone and reports where.
+	var d := Drone.new()
+	root.add_child(d)
+	d.setup(DroneCatalog.get_spec(&"dji_fpv"), Transform3D(Basis.IDENTITY, Vector3(0, 80, 0)), -100.0)
+	var hits := []
+	d.struck.connect(func(at: Vector3) -> void: hits.append(at))
+	d.strike_by_lightning()
+	await process_frame
+	check(d.is_crashed and hits.size() == 1, "lightning crashes the drone and emits struck")
+	check(WeatherPhysics.lightning_rate(WeatherState.preset(WeatherState.Preset.THUNDERSTORM), 30.0) == 0.0, "no strikes low down")
+	d.queue_free()
 	world.queue_free()

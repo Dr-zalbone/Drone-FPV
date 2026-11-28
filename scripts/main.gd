@@ -25,6 +25,14 @@ var _xr: OpenXRInterface
 var _env: Environment
 var _sun: DirectionalLight3D
 var _night := false
+var _weather_fx: WeatherFx
+## True while _weather_fx has a weather look applied to the environment.
+var _fx_on := false
+var _course: RaceCourse
+var _prev_drone_pos := Vector3.ZERO
+var _showcase: Node3D
+var _showcase_visual: Node3D
+var _showcase_id := &""
 
 
 func _ready() -> void:
@@ -64,13 +72,26 @@ func _ready() -> void:
 		_resume()
 		_reset_drone())
 	pause_menu.exit_requested.connect(_exit_to_menu)
-	pause_panel = Panel3D.new(pause_menu, Vector2(1.4, 1.0), Vector2i(1120, 800))
+	pause_menu.restart_mission_requested.connect(func() -> void:
+		_resume()
+		_reset_drone()
+		if _course:
+			_course.reset_race()
+			rig.hud.toast("Run restarted - fly through START", 2.5))
+	pause_panel = Panel3D.new(pause_menu, Vector2(1.6, 1.06), Vector2i(1360, 900))
 	pause_panel.visible = false
 	add_child(pause_panel)
 
 	Game.view_mode_changed.connect(_on_view_mode_changed)
 	Game.flight_mode_changed.connect(_on_flight_mode_changed)
 	Game.quality_changed.connect(_apply_quality)
+	Game.weather_changed.connect(_apply_weather)
+
+	_weather_fx = WeatherFx.new()
+	_weather_fx.name = "WeatherFx"
+	_weather_fx.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_weather_fx.follow_target = rig.camera
+	add_child(_weather_fx)
 	_enter_lobby()
 	_apply_quality()
 
@@ -126,18 +147,44 @@ func _apply_quality() -> void:
 		_xr.render_target_size_multiplier = q.render_scale
 	var dist: float = q.view_distance
 	rig.camera.far = dist + 100.0
+	if _map:
+		var cell: float = Game.current_map().get("chunk_size", 64.0)
+		MapLod.apply(_map, cell, q.lod_distance, dist)
+	_apply_weather()
+
+
+## Fog for the quality preset, then the weather look on top (low visibility
+## pulls the fog in, rain, lightning) and the wind physics on the drone.
+func _apply_weather() -> void:
+	_clear_weather()
+	var dist: float = Game.quality_settings().view_distance
+	var w := Game.current_weather()
 	if _env:
 		_env.fog_enabled = _map != null
 		_env.fog_mode = Environment.FOG_MODE_DEPTH
 		_env.fog_light_color = WorldBuilder.fog_color(_night)
 		_env.fog_density = 1.0
-		_env.fog_depth_begin = dist * 0.55
-		_env.fog_depth_end = dist
+		var murky := w.visibility_m < dist
+		var reach := maxf(minf(dist, w.visibility_m), 300.0)
+		_env.fog_depth_begin = reach * (0.25 if murky else 0.55)
+		_env.fog_depth_end = reach
 		_env.fog_depth_curve = 1.5
-		_env.fog_sky_affect = 0.0
-	if _map:
-		var cell: float = Game.current_map().get("chunk_size", 64.0)
-		MapLod.apply(_map, cell, q.lod_distance, dist)
+		_env.fog_sky_affect = 0.5 if murky else 0.0
+	if _map and state in [State.PLAYING, State.PAUSED, State.LOADING]:
+		_weather_fx.setup(_env, _sun)
+		_weather_fx.apply(w)
+		_fx_on = true
+	if _drone:
+		var calm := w.wind_speed <= 0.0 and w.gust_speed <= 0.0 and not w.thunderstorm and not w.is_raining()
+		_drone.weather = null if calm else w
+		if state == State.PLAYING or state == State.PAUSED:
+			rig.hud.toast("Weather: " + w.condition_text(), 2.0)
+
+
+func _clear_weather() -> void:
+	if _fx_on:
+		_weather_fx.reset()
+		_fx_on = false
 
 
 # --------------------------------------------------------------------------
@@ -157,6 +204,56 @@ func _enter_lobby() -> void:
 	main_menu.refresh()
 	pause_panel.visible = false
 	_set_mouse_for_ui(true)
+	_make_showcase()
+	if Game.weather_preset == WeatherState.Preset.LIVE and Game.live_weather == null:
+		Game.fetch_live_weather()
+
+
+## Display pad to the right of the menu with the selected drone turning on it.
+func _make_showcase() -> void:
+	_showcase = Node3D.new()
+	_showcase.name = "Showcase"
+	_lobby.add_child(_showcase)
+	_showcase.position = Vector3(2.0, 0.0, -2.1)
+	_showcase.rotation.y = deg_to_rad(35.0)
+	var stand := MeshInstance3D.new()
+	stand.mesh = MeshKit.cylinder(0.32, 0.38, 0.9, 32)
+	var stand_mat := StandardMaterial3D.new()
+	stand_mat.albedo_color = Color(0.12, 0.14, 0.17)
+	stand_mat.roughness = 0.35
+	stand.material_override = stand_mat
+	stand.position.y = 0.45
+	_showcase.add_child(stand)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.33
+	torus.outer_radius = 0.355
+	ring.mesh = torus
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_mat.albedo_color = MenuBase.ACCENT
+	ring.material_override = ring_mat
+	ring.position.y = 0.905
+	_showcase.add_child(ring)
+	_showcase_id = &""
+
+
+func _update_showcase(delta: float) -> void:
+	if _showcase == null or not is_instance_valid(_showcase):
+		return
+	if _showcase_id != Game.selected_drone:
+		_showcase_id = Game.selected_drone
+		if _showcase_visual:
+			_showcase_visual.queue_free()
+		var spec := Game.drone_spec()
+		_showcase_visual = DroneVisual.build(spec)
+		var s := 0.5 / (spec.span * 1.45)
+		_showcase_visual.scale = Vector3.ONE * s
+		_showcase_visual.position.y = 0.92 + spec.body_size.y * 0.5 * s
+		_showcase.add_child(_showcase_visual)
+	_showcase_visual.rotate_y(delta * 0.45)
+	for prop in DroneVisual.find_props(_showcase_visual):
+		prop.rotate_object_local(Vector3.UP, delta * (3.0 if prop.get_meta("cw", true) else -3.0))
 
 
 func _start_game() -> void:
@@ -175,7 +272,9 @@ func _start_game() -> void:
 		state = State.MENU
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if state == State.MENU:
+		_update_showcase(delta)
 	if state == State.LOADING and _loading_path != "":
 		var progress := []
 		var status := ResourceLoader.load_threaded_get_status(_loading_path, progress)
@@ -194,17 +293,24 @@ func _process(_delta: float) -> void:
 				state = State.MENU
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if state == State.PLAYING and _drone:
 		_drone.input = FlightInput.read(rig)
+		if _course:
+			var pos := _drone.global_position
+			_course.update_racer(_prev_drone_pos, pos, delta)
+			_prev_drone_pos = pos
 
 
 func _finish_loading(map: Node3D, entry: Dictionary) -> void:
 	if _lobby:
 		_lobby.queue_free()
 		_lobby = null
+		_showcase = null
+		_showcase_visual = null
 	_map = map
 	_map.name = "Map"
+	_clear_weather()
 	_set_night(entry.get("night", false))
 	if entry.get("facade_detail", false):
 		FacadeDetail.apply(_map)
@@ -253,6 +359,10 @@ func _finish_loading(map: Node3D, entry: Dictionary) -> void:
 	_drone.setup(spec, drone_xf, bounds.position.y - 100.0)
 	_drone.set_flight_mode(Game.flight_mode)
 	_drone.crashed.connect(func() -> void: rig.hud.toast("CRASH! Press B / R to reset", 3.0))
+	_drone.struck.connect(_on_lightning)
+	_prev_drone_pos = drone_xf.origin
+	if entry.get("scene", "") == "" and Game.mission_enabled:
+		_make_course(spec)
 
 	rig.drone = _drone
 	rig.pilot_transform = pilot_xf
@@ -264,7 +374,36 @@ func _finish_loading(map: Node3D, entry: Dictionary) -> void:
 	_apply_quality()
 	_apply_view_mode()
 	_set_mouse_for_ui(false)
-	rig.hud.toast("%s - %s" % [spec.display_name, GameEnums.FLIGHT_NAMES[_drone.flight_mode]], 3.0)
+	var hello := "%s - %s" % [spec.display_name, GameEnums.FLIGHT_NAMES[_drone.flight_mode]]
+	if _course:
+		hello += "\nFly through the START ring!"
+	rig.hud.toast(hello, 4.0)
+
+
+func _make_course(spec: DroneSpec) -> void:
+	_course = RaceCourse.new()
+	_course.name = "RaceCourse"
+	_course.drone_id = String(spec.id)
+	_map.add_child(_course)
+	_course.build(RaceCourse.valley_course(), RaceCourse.valley_medals(MenuInfo.top_speed(spec)))
+	rig.hud.course = _course
+	pause_menu.course = _course
+	_course.race_started.connect(func() -> void: rig.hud.toast("GO!", 1.2))
+	_course.gate_passed.connect(func(index: int, count: int, split: float) -> void:
+		if index > 0 and index < count - 1:
+			rig.hud.toast("Ring %d/%d   %s" % [index + 1, count, RaceLogic.format_time(split)], 1.2))
+	_course.wrong_gate.connect(func(_index: int, expected: int) -> void:
+		rig.hud.toast("Wrong ring - next is %d" % (expected + 1), 1.5))
+	_course.race_finished.connect(func(time: float, medal: int, record: bool) -> void:
+		var text := "FINISH  %s\n%s" % [RaceLogic.format_time(time), RaceLogic.medal_name(medal)]
+		if record:
+			text += "  -  NEW RECORD!"
+		rig.hud.toast(text + "\nFly through START to go again", 6.0))
+
+
+func _on_lightning(at: Vector3) -> void:
+	_weather_fx.strike(at, 500.0)
+	rig.hud.toast("LIGHTNING STRIKE!\nDrone down - press B / R to reset", 4.0)
 
 
 func _set_night(night: bool) -> void:
@@ -275,6 +414,10 @@ func _set_night(night: bool) -> void:
 
 func _exit_to_menu() -> void:
 	get_tree().paused = false
+	_clear_weather()
+	_course = null
+	rig.hud.course = null
+	pause_menu.course = null
 	if _drone:
 		_drone.queue_free()
 		_drone = null
@@ -312,6 +455,7 @@ func _on_flight_mode_changed(mode: int) -> void:
 func _reset_drone() -> void:
 	if _drone:
 		_drone.reset_to_spawn()
+		_prev_drone_pos = _drone.global_position
 		rig.recenter()
 		rig.hud.toast("Drone reset")
 
@@ -322,8 +466,10 @@ func _pause() -> void:
 	state = State.PAUSED
 	get_tree().paused = true
 	pause_menu.refresh()
+	# The HUD draws on top of everything (no depth test): hide it behind the menu.
+	rig.hud.visible = false
 	pause_panel.visible = true
-	pause_panel.face_camera(rig.camera, 1.4, 0.1)
+	pause_panel.face_camera(rig.camera, 1.5, 0.1)
 	_set_mouse_for_ui(true)
 
 
@@ -333,6 +479,7 @@ func _resume() -> void:
 	state = State.PLAYING
 	get_tree().paused = false
 	pause_panel.visible = false
+	rig.hud.visible = true
 	_set_mouse_for_ui(false)
 	Game.save_settings()
 

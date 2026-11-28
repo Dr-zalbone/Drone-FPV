@@ -108,7 +108,6 @@ static func build() -> Node3D:
 	_add_town(root, rng)
 	_add_forest(root, rng)
 	_add_lookout(root)
-	_add_gates(root)
 	root.set_meta(&"spawn", spawn_transform())
 	return root
 
@@ -502,7 +501,7 @@ static func _add_forest(root: Node3D, rng: RandomNumberGenerator) -> void:
 
 
 # --------------------------------------------------------------------------
-# Lookout and gates
+# Lookout
 # --------------------------------------------------------------------------
 static func _add_lookout(root: Node3D) -> void:
 	var pad := CylinderMesh.new()
@@ -517,46 +516,3 @@ static func _add_lookout(root: Node3D) -> void:
 	mi.position = Vector3(LOOKOUT.x, LOOKOUT_HEIGHT - 0.15, LOOKOUT.y)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
-
-
-## Racing gates on a loop around the town, 4 m above the ground. All gate
-## parts are drawn by one MultiMesh (unit cube scaled per part).
-static func _add_gates(root: Node3D) -> void:
-	var gate_mat := StandardMaterial3D.new()
-	gate_mat.albedo_color = Color(1.0, 0.45, 0.1)
-	gate_mat.emission_enabled = true
-	gate_mat.emission = Color(1.0, 0.4, 0.05)
-	gate_mat.emission_energy_multiplier = 0.6
-	var parts := [[Vector3(0.4, 6.0, 0.4), Vector3(-3.0, 0, 0)], [Vector3(0.4, 6.0, 0.4), Vector3(3.0, 0, 0)],
-			[Vector3(6.4, 0.4, 0.4), Vector3(0, 3.0, 0)], [Vector3(6.4, 0.4, 0.4), Vector3(0, -3.0, 0)]]
-	var count := 10
-	var radius := TOWN_RADIUS + 40.0
-	var body := StaticBody3D.new()
-	body.name = "Gates"
-	body.collision_layer = WORLD_MASK
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = BoxMesh.new()
-	mm.instance_count = count * parts.size()
-	for i in count:
-		var a := i * TAU / count
-		var x := TOWN_CENTER.x + sin(a) * radius
-		var z := TOWN_CENTER.y - cos(a) * radius
-		var gate_xf := Transform3D(Basis(Vector3.UP, -a), Vector3(x, maxf(height_at(x, z), WATER_LEVEL) + 4.0, z))
-		for j in parts.size():
-			var size: Vector3 = parts[j][0]
-			var part_xf := gate_xf * Transform3D(Basis.IDENTITY, parts[j][1])
-			mm.set_instance_transform(i * parts.size() + j, part_xf * Transform3D(Basis.from_scale(size), Vector3.ZERO))
-			var box := BoxShape3D.new()
-			box.size = size
-			var cs := CollisionShape3D.new()
-			cs.shape = box
-			cs.transform = part_xf
-			body.add_child(cs)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "GateMeshes"
-	mmi.multimesh = mm
-	mmi.material_override = gate_mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mmi)
-	root.add_child(body)

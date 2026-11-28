@@ -26,12 +26,13 @@ static func get_spec(id: StringName) -> DroneSpec:
 			s.mass = 0.249
 			s.body_size = Vector3(0.2, 0.07, 0.25)
 			s.span = 0.25
-			s.body_color = Color(0.55, 0.56, 0.58)
-			s.camera_offset = Vector3(0, -0.02, -0.13)
+			s.body_color = Color(0.6, 0.61, 0.63)
+			s.camera_offset = Vector3(0, -0.004, -0.102)
 			s.third_person_distance = 1.6
 			s.third_person_height = 0.25
 			s.allows_flyer = true
 			s.crash_speed = 4.0
+			s.drag_area = 0.012
 			s.flight_modes = [FM.CINE, FM.NORMAL, FM.SPORT]
 			s.angle_modes = {
 				FM.CINE: _angle(4.0, 2.0, 1.5, 25.0, 12.0, 2.5, 0.9, 3.0),
@@ -43,14 +44,15 @@ static func get_spec(id: StringName) -> DroneSpec:
 			s.display_name = "DJI FPV"
 			s.mass = 0.795
 			s.body_size = Vector3(0.18, 0.12, 0.3)
-			s.span = 0.32
-			s.body_color = Color(0.12, 0.12, 0.13)
-			s.camera_offset = Vector3(0, 0.03, -0.17)
+			s.span = 0.245
+			s.body_color = Color(0.16, 0.165, 0.175)
+			s.camera_offset = Vector3(0, 0.006, -0.118)
 			s.camera_tilt_deg = 20.0
 			s.third_person_distance = 2.0
 			s.third_person_height = 0.35
 			s.allows_flyer = false  # flown from the goggles
 			s.crash_speed = 8.0
+			s.drag_area = 0.02
 			s.flight_modes = [FM.NORMAL, FM.SPORT, FM.MANUAL]
 			s.angle_modes = {
 				FM.NORMAL: _angle(15.0, 8.0, 5.0, 120.0, 30.0, 12.0, 0.3, 7.0),
@@ -63,15 +65,16 @@ static func get_spec(id: StringName) -> DroneSpec:
 			# ~65 kg delivery heavy-lifter: slow and sluggish. Normal / Sport.
 			s.display_name = "DJI FlyCart 30"
 			s.mass = 65.0
-			s.body_size = Vector3(1.0, 0.6, 1.0)
-			s.span = 2.8
+			s.body_size = Vector3(1.1, 0.95, 1.1)
+			s.span = 2.2
 			s.rotor_count = 8
-			s.body_color = Color(0.85, 0.85, 0.82)
-			s.camera_offset = Vector3(0, -0.1, -0.55)
+			s.body_color = Color(0.9, 0.9, 0.88)
+			s.camera_offset = Vector3(0, 0.02, -0.48)
 			s.third_person_distance = 7.0
 			s.third_person_height = 1.5
 			s.allows_flyer = true
 			s.crash_speed = 3.0
+			s.drag_area = 1.2
 			s.flight_modes = [FM.NORMAL, FM.SPORT]
 			s.angle_modes = {
 				FM.NORMAL: _angle(5.0, 2.0, 1.5, 25.0, 10.0, 1.2, 1.6, 1.8),

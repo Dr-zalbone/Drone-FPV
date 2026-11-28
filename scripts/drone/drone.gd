@@ -5,6 +5,8 @@ extends RigidBody3D
 
 signal crashed
 signal reset_done
+## Hit by lightning (position of the strike).
+signal struck(at: Vector3)
 
 const FM := GameEnums.FlightMode
 
@@ -17,6 +19,12 @@ var armed := true
 ## to face, set by PlayerRig from the camera. NAN = normal yaw-stick control.
 ## The rig folds the yaw stick into this heading, so the stick is ignored here.
 var look_yaw := NAN
+## Current weather (null = still air). Set by main.
+var weather: WeatherState
+## Height above ground (m), refreshed a few times a second by a ray.
+var height_agl := 0.0
+## World wind velocity at the drone (m/s), for the HUD.
+var wind := Vector3.ZERO
 
 var camera_mount: Node3D
 var visual: Node3D
@@ -28,6 +36,9 @@ var _manual_rates := Vector3.ZERO
 var _props: Array[Node3D] = []
 var _prop_speed := 0.0
 var _kill_y := -500.0
+var _time := 0.0
+var _agl_tick := 0
+var _rng := RandomNumberGenerator.new()
 
 
 func setup(drone_spec: DroneSpec, spawn: Transform3D, kill_y: float) -> void:
@@ -113,6 +124,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			is_crashed = true
 			crashed.emit()
 	_prev_velocity = v
+	_time += dt
+	_apply_weather(state, dt)
 
 	if is_crashed or not armed:
 		return
@@ -151,6 +164,41 @@ func _integrate_manual(state: PhysicsDirectBodyState3D, dt: float) -> void:
 	state.apply_central_force(thrust - v * v.length() * k)
 
 
+## Wind drag (relative air velocity, more with rain) and lightning above
+## WeatherPhysics.LIGHTNING_MIN_HEIGHT in thunderstorms.
+func _apply_weather(state: PhysicsDirectBodyState3D, dt: float) -> void:
+	_agl_tick -= 1
+	if _agl_tick <= 0:
+		_agl_tick = 10
+		var from := state.transform.origin
+		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -1000, 0), 1)
+		var hit := state.get_space_state().intersect_ray(q)
+		height_agl = from.y - (hit.position as Vector3).y if not hit.is_empty() else 1000.0
+	if weather == null:
+		wind = Vector3.ZERO
+		return
+	wind = WeatherPhysics.wind_at(weather, _time, maxf(height_agl, 1.0))
+	var drag := WeatherPhysics.drag_force(wind, state.linear_velocity, spec.drag_area) * WeatherPhysics.rain_drag_factor(weather)
+	# Near the ground the air is calmer and the drone sits on it: skip tiny pushes.
+	if height_agl > 0.3:
+		state.apply_central_force(drag)
+	if not is_crashed and WeatherPhysics.roll_lightning(_rng, weather, height_agl, dt):
+		strike_by_lightning(state)
+
+
+func strike_by_lightning(state: PhysicsDirectBodyState3D = null) -> void:
+	is_crashed = true
+	var kick := Vector3(_rng.randf_range(-1, 1), -0.5, _rng.randf_range(-1, 1)) * 3.0
+	var spin := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * 8.0
+	if state:
+		state.linear_velocity += kick
+		state.angular_velocity = spin
+	else:
+		linear_velocity += kick
+		angular_velocity = spin
+	struck.emit.call_deferred(global_position)
+
+
 func _physics_process(delta: float) -> void:
 	if global_position.y < _kill_y:
 		reset_to_spawn()
@@ -159,5 +207,6 @@ func _physics_process(delta: float) -> void:
 	if not is_crashed and armed:
 		target_spin = 60.0 + 40.0 * maxf(input.y, 0.0)
 	_prop_speed = lerpf(_prop_speed, target_spin, clampf(delta * 3.0, 0.0, 1.0))
+	DroneVisual.set_prop_blur(visual, inverse_lerp(25.0, 70.0, _prop_speed))
 	for prop in _props:
 		prop.rotate_object_local(Vector3.UP, _prop_speed * delta * (1.0 if prop.get_meta("cw", true) else -1.0))

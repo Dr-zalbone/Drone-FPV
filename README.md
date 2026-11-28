@@ -3,6 +3,75 @@
 VR drone simulator. You can fly a DJI Mini 5 Pro, a DJI FPV or a DJI FlyCart 30 in
 imported Sketchfab worlds. Every view gives a full 360° look-around.
 
+New in v5.0:
+- Redesigned menus.
+- Detailed drone models built to real dimensions.
+- A ring time-trial on Valley Town.
+- A loading screen with a map preview and flight-plan stats.
+- Weather, including live real-world weather: wind, rain, thunderstorms and lightning.
+
+## Menus
+
+The start menu has five tabs:
+- **Fly:** map, with an aerial preview; view and flight mode; the mission.
+- **Drone:** specs and performance bars. The selected drone also turns on a display pad to the right of the menu.
+- **Weather:** pick the conditions.
+- **Settings**
+- **Credits**
+
+While a map loads, the menu shows a slowly panning aerial view of the map, with its size and detail, your drone, the weather, your best time and a tip.
+
+The preview images are `assets/previews/<map id>.jpg`. After adding a map, render them on a desktop (not headless):
+
+```bash
+godot --path . --script res://tools/render_previews.gd [-- map_id]
+```
+
+The pause menu shows the flight options, the weather (changeable mid-flight) and the mission status, with a **Restart run** button.
+
+## Drone models
+
+The drones are built in code (`scripts/drone/drone_visual.gd`, using `MeshKit`) from DJI's published sizes:
+
+| Drone | Real size (with props) | What is modelled |
+|---|---|---|
+| Mini 5 Pro | 304 × 380 × 91 mm, 249.9 g | Tapered body, top/belly vision sensors, 1" gimbal camera, front arms high and rear arms low, fold-down front legs, 2-blade 6" props |
+| DJI FPV | 255 × 312 × 127 mm, 245 mm diagonal, 795 g | Low wedge shell, top-loading battery, single-axis nose camera at its 20° uptilt, arm LED strips, legs under all four motors, 3-blade 5.3" props |
+| FlyCart 30 | 2800 × 3085 × 947 mm, 2.2 m wheelbase, 65 kg | Fuselage with two DB2000 batteries, front/rear radar pods, FPV camera ball, carbon arms with coaxial motors, 54" orange-tipped props, splayed legs, 70 L cargo case |
+
+Parts are merged per material, so a whole drone is about 8 draw calls plus props. Spinning props fade into a motion-blur disc.
+Front LEDs are green and rear LEDs red, so you can tell the heading in 3rd person.
+Dropping `assets/drones/<id>.glb` in still replaces a procedural model.
+
+## Weather
+
+Pick a preset (Clear, Breezy, Strong wind, Rain, Thunderstorm) or **Live** in the Weather tab.
+
+Live weather fetches the current conditions from [Open-Meteo](https://open-meteo.com/):
+- No API key is needed. Only the coordinates of the chosen place are sent.
+- Scanned maps with a known real location (Loarre, Èze, Leipzig, Manhattan, Osaka) use that place.
+- Otherwise, pick a city.
+- The Quest build has the internet permission for this.
+
+What the weather does:
+- **Wind** pushes the drone through aerodynamic drag on its frontal area. The wind is stronger with height (power law) and comes in gusts. In storms, it can also blow down in downdrafts. Angle modes fight it like real drones, so light drones drift.
+- The Drone tab shows "holds position in wind up to". It is about 12 m/s for the FlyCart, which matches DJI's rating.
+- **Rain** draws streaks that slant with the wind and adds a little drag.
+- **Clouds and storms** darken the sky and sun. Low visibility pulls the fog in.
+- **Thunderstorms** bring distant lightning with thunder delayed by distance.
+- **Above 60 m above the ground**, each second carries a small chance that lightning strikes your drone (about 0.4 %/s at 60 m, up to 3 %/s at 200 m). A strike knocks it out of the sky. The HUD warns you with "LIGHTNING RISK".
+
+The HUD shows the wind speed and direction while it blows.
+
+## Mission: Valley Rings
+
+Valley Town has a 16-ring time-trial (toggle in the Fly tab):
+- Glowing rings lead from the lookout down the hillside, over the town, through a tilted ring and a big ring above the skyline. Then it threads a tight pair, crosses the river and loops back to the lookout.
+- Fly through **START** to begin. The next ring glows cyan, and an arrow above your view points at it. The HUD shows the ring count, the time and the distance.
+- Medal times scale with the drone's top speed, so every drone can earn gold.
+- Best times are saved per drone in `user://records.cfg`.
+- The big skyline ring is 100 m up, inside the lightning zone in a thunderstorm.
+
 ## Views
 
 | View | Who can use it | Head movement |
@@ -203,7 +272,16 @@ flatpak run --filesystem=$PWD org.godotengine.Godot --headless --path . --script
 flatpak run --filesystem=$PWD org.godotengine.Godot --headless --path . --script res://tests/smoke_main.gd
 ```
 
-- `run_tests.gd` holds the unit tests (flight math, attribution parsing, drone catalog, view rules) and a physics integration test.
+- `run_tests.gd` holds the unit tests and integration tests:
+  - Flight math, attribution parsing, drone catalog and view rules.
+  - Drone model sizes, prop blur and mesh winding.
+  - Menu stats and weather selection.
+  - Wind drift and lightning, plus a physics integration test.
+- `test_weather.gd`: Open-Meteo parsing, wind/gust/drag math, lightning odds.
+- `test_weather_fx.gd`: rain, storm sky, bolts.
+- `test_race.gd`: ring logic, crossing math, records, and a full simulated run of the Valley course.
+- `course_probe.gd` checks that every Valley ring opening and the straight path to the next ring are clear of terrain and buildings.
+- `screenshot_ui.gd` and `render_drones.gd` need a window. They save menu, loading, storm and drone images: `-- <out_dir>`.
 - `smoke_main.gd` loads every map with every drone, cycles all views, pauses, resets and returns to the menu.
 - `screenshot_maps.gd` needs a window (no `--headless`). It saves `shot_<map>_<view>.png` and `shot_<map>_rc.png` (the flyer view looking down at the RC) to the user data folder.
 - `lod_stats.gd` needs a window. It prints triangles and draw calls per quality preset.

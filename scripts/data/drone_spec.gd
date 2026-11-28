@@ -29,6 +29,8 @@ var angle_modes: Dictionary = {}
 var manual_rates_deg := Vector3(500, 400, 500)  # pitch, yaw, roll
 var manual_thrust_to_weight := 4.0
 var manual_max_speed := 39.0
+## Frontal area for wind drag (m^2).
+var drag_area := 0.02
 ## Relative speed (m/s) above which an impact counts as a crash.
 var crash_speed := 6.0
 ## res:// path of an imported model; empty -> procedural placeholder.
