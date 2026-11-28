@@ -26,6 +26,7 @@ func _run() -> void:
 	game.set_drone(&"dji_fpv")
 	game.view_mode = GameEnums.ViewMode.THIRD_PERSON
 	game.weather_preset = WeatherState.Preset.THUNDERSTORM
+	game.mission_enabled = true
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	var tabs: Array = main.main_menu.find_children("*", "Button", true, false).filter(

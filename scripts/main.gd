@@ -6,6 +6,8 @@ enum State { MENU, LOADING, PLAYING, PAUSED }
 
 const VM := GameEnums.ViewMode
 const TARGET_REFRESH_RATE := 90.0
+## A landing at least this far (m) from the pilot moves the pilot to the drone.
+const WALK_OVER_DISTANCE := 8.0
 
 var state := State.MENU
 var rig: PlayerRig
@@ -33,6 +35,7 @@ var _prev_drone_pos := Vector3.ZERO
 var _showcase: Node3D
 var _showcase_visual: Node3D
 var _showcase_id := &""
+var _kill_y := -500.0
 
 
 func _ready() -> void:
@@ -78,7 +81,9 @@ func _ready() -> void:
 		if _course:
 			_course.reset_race()
 			rig.hud.toast("Run restarted - fly through START", 2.5))
-	pause_panel = Panel3D.new(pause_menu, Vector2(1.6, 1.06), Vector2i(1360, 900))
+	pause_menu.can_swap_drone = func() -> bool: return _drone != null and _drone.landed
+	pause_menu.swap_drone_requested.connect(_swap_drone)
+	pause_panel = Panel3D.new(pause_menu, Vector2(1.6, 1.14), Vector2i(1360, 970))
 	pause_panel.visible = false
 	add_child(pause_panel)
 
@@ -354,12 +359,8 @@ func _finish_loading(map: Node3D, entry: Dictionary) -> void:
 	_world.add_child(_pilot)
 	_pilot.global_transform = pilot_xf
 
-	_drone = Drone.new()
-	_world.add_child(_drone)
-	_drone.setup(spec, drone_xf, bounds.position.y - 100.0)
-	_drone.set_flight_mode(Game.flight_mode)
-	_drone.crashed.connect(func() -> void: rig.hud.toast("CRASH! Press B / R to reset", 3.0))
-	_drone.struck.connect(_on_lightning)
+	_kill_y = bounds.position.y - 100.0
+	_make_drone(spec, drone_xf)
 	_prev_drone_pos = drone_xf.origin
 	if entry.get("scene", "") == "" and Game.mission_enabled:
 		_make_course(spec)
@@ -378,6 +379,68 @@ func _finish_loading(map: Node3D, entry: Dictionary) -> void:
 	if _course:
 		hello += "\nFly through the START ring!"
 	rig.hud.toast(hello, 4.0)
+
+
+func _make_drone(spec: DroneSpec, xf: Transform3D) -> void:
+	_drone = Drone.new()
+	_world.add_child(_drone)
+	_drone.setup(spec, xf, _kill_y)
+	_drone.set_flight_mode(Game.flight_mode)
+	_drone.crashed.connect(func() -> void: rig.hud.toast("CRASH! Press B / R to reset", 3.0))
+	_drone.struck.connect(_on_lightning)
+	_drone.landed_changed.connect(_on_drone_landed)
+	var w := Game.current_weather()
+	var calm := w.wind_speed <= 0.0 and w.gust_speed <= 0.0 and not w.thunderstorm and not w.is_raining()
+	_drone.weather = null if calm else w
+	rig.drone = _drone
+	rig.hud.drone = _drone
+
+
+## Landed away from the pilot: the pilot walks over and stands a few metres
+## behind the drone, facing it, so the Flyer view picks it up from there.
+func _on_drone_landed(is_landed: bool) -> void:
+	if not is_landed or _drone == null or _pilot == null:
+		return
+	var at := _drone.global_position
+	var from := rig.pilot_transform.origin
+	if Vector2(at.x - from.x, at.z - from.z).length() < WALK_OVER_DISTANCE:
+		return
+	var back := Vector3(from.x - at.x, 0.0, from.z - at.z).normalized()
+	var spot := at + back * (2.5 + _drone.spec.span * 1.5)
+	var hit := WorldBuilder.ground_at(get_world_3d().direct_space_state, spot + Vector3(0, 5, 0), at.y - 50.0)
+	if not hit.is_empty():
+		spot.y = (hit.position as Vector3).y
+	else:
+		spot.y = at.y - _drone.spec.body_size.y * 0.5
+	var yaw := atan2(back.x, back.z)
+	var xf := Transform3D(Basis(Vector3.UP, yaw), spot)
+	_pilot.global_transform = xf
+	rig.pilot_transform = xf
+	if Game.view_mode == VM.FLYER:
+		rig.recenter()
+	rig.hud.toast("Landed - pilot walked over.\nPause to swap drones.", 2.5)
+
+
+## Swaps the landed drone for the previous/next one in the same spot.
+func _swap_drone(dir: int) -> void:
+	if _drone == null or not _drone.landed:
+		return
+	var ids := DroneCatalog.ORDER
+	Game.set_drone(ids[posmod(ids.find(Game.selected_drone) + dir, ids.size())])
+	var spec := Game.drone_spec()
+	var old := _drone.global_transform
+	var ground_y := old.origin.y - _drone.spec.body_size.y * 0.5
+	var yaw := FlightMath.basis_yaw(old.basis)
+	_drone.queue_free()
+	_make_drone(spec, Transform3D(Basis(Vector3.UP, yaw), Vector3(old.origin.x, ground_y + spec.body_size.y * 0.5 + 0.05, old.origin.z)))
+	_prev_drone_pos = _drone.global_position
+	if _course:
+		_course.drone_id = String(spec.id)
+		_course.logic.medal_times = RaceCourse.valley_medals(MenuInfo.top_speed(spec))
+		_course.reset_race()
+	_apply_view_mode()
+	pause_menu.refresh()
+	rig.hud.toast(spec.display_name, 2.0)
 
 
 func _make_course(spec: DroneSpec) -> void:

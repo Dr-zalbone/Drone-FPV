@@ -78,11 +78,16 @@ Valley Town has a 16-ring time-trial (toggle in the Fly tab):
 |---|---|---|
 | **FPV (goggles)** | all drones | **Looking steers the drone** (DJI goggles head-tracking style): look left/right and the drone turns to face there; look up/down to tilt the camera. The yaw stick turns view and drone together. In Manual (acro) mode the view simply turns with the drone. |
 | **3rd person** | all drones | **Chase camera**: it sits behind the drone and turns with it. Turning your head only looks around from there. |
-| **Flyer (pilot)** | Mini 5 Pro, FlyCart | You stand still as the pilot. Your body turns only on yaw with your head, and the RC is held at chest height, so looking down always shows its live drone-camera screen and telemetry. |
+| **Flyer (pilot)** | all drones | You stand still as the pilot. Your body turns only on yaw with your head, and the RC is held at chest height, so looking down always shows its live drone-camera screen and telemetry. |
 
 The flight data (speed, altitude) sits low in the view. Hide it with "Show flight data" in the menu or pause menu.
 In the pause menu, you can also turn on "FPV horizon tilts with drone" (real goggles feel, harder on the stomach).
 While paused, the view holds still, so the pause menu stays put in the world.
+Menus draw on top of the world, so terrain and buildings never cut into them.
+
+**Landing.** The drone counts as landed when it rests upright on the ground, still, with the throttle off, for 0.6 s.
+- If it lands 8 m or more from the pilot, the pilot walks over and stands next to it, facing it, so the Flyer view picks it up there.
+- While it is landed, the pause menu's **Drone** row swaps it in place for another drone. In the air the row shows "Land the drone to swap it".
 
 ## Flight modes
 
@@ -280,6 +285,7 @@ flatpak run --filesystem=$PWD org.godotengine.Godot --headless --path . --script
 - `test_weather.gd`: Open-Meteo parsing, wind/gust/drag math, lightning odds.
 - `test_weather_fx.gd`: rain, storm sky, bolts.
 - `test_race.gd`: ring logic, crossing math, records, and a full simulated run of the Valley course.
+- `test_landing.gd`: landing detection, the pilot walking over, and swapping drones (main scene).
 - `course_probe.gd` checks that every Valley ring opening and the straight path to the next ring are clear of terrain and buildings.
 - `screenshot_ui.gd` and `render_drones.gd` need a window. They save menu, loading, storm and drone images: `-- <out_dir>`.
 - `smoke_main.gd` loads every map with every drone, cycles all views, pauses, resets and returns to the menu.

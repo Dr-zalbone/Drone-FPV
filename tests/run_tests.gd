@@ -87,7 +87,7 @@ func _test_drone_catalog() -> void:
 	check(fpv.mode_params(fm.SPORT).max_speed > mini.mode_params(fm.SPORT).max_speed, "fpv fastest")
 	check(cart.mode_params(n).accel < fpv.mode_params(n).accel, "flycart sluggish")
 	check(mini.mode_params(fm.CINE).max_speed < mini.mode_params(n).max_speed, "cine slow")
-	check(not fpv.allows_flyer and mini.allows_flyer and cart.allows_flyer, "flyer view only for mini/flycart")
+	check(fpv.allows_flyer and mini.allows_flyer and cart.allows_flyer, "flyer view for every drone")
 	check(fpv.next_mode(fm.MANUAL) == fm.NORMAL, "mode cycling wraps")
 
 
@@ -140,7 +140,7 @@ func _test_orbit() -> void:
 func _test_game_views() -> void:
 	var game: Node = root.get_node("Game")
 	game.set_drone(&"dji_fpv")
-	check(GameEnums.ViewMode.FLYER not in game.available_views(), "no flyer for FPV drone")
+	check(GameEnums.ViewMode.FLYER in game.available_views(), "flyer for FPV drone too")
 	check(game.flight_mode in game.drone_spec().flight_modes, "flight mode valid after drone change")
 	game.set_drone(&"flycart")
 	game.set_flight_mode(GameEnums.FlightMode.MANUAL)

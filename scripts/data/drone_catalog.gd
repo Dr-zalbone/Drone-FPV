@@ -50,7 +50,7 @@ static func get_spec(id: StringName) -> DroneSpec:
 			s.camera_tilt_deg = 20.0
 			s.third_person_distance = 2.0
 			s.third_person_height = 0.35
-			s.allows_flyer = false  # flown from the goggles
+			s.allows_flyer = true
 			s.crash_speed = 8.0
 			s.drag_area = 0.02
 			s.flight_modes = [FM.NORMAL, FM.SPORT, FM.MANUAL]

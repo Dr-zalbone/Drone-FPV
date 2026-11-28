@@ -40,6 +40,9 @@ func _ready() -> void:
 	mat.albedo_texture = _viewport.get_texture()
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mat.render_priority = 5
+	# Draw over the world: near the ground, terrain and buildings would
+	# otherwise cut into the menu.
+	mat.no_depth_test = true
 	var mi := MeshInstance3D.new()
 	mi.mesh = quad
 	mi.material_override = mat

@@ -7,6 +7,8 @@ signal crashed
 signal reset_done
 ## Hit by lightning (position of the strike).
 signal struck(at: Vector3)
+## Touched down and settled (true) or took off again (false).
+signal landed_changed(is_landed: bool)
 
 const FM := GameEnums.FlightMode
 
@@ -25,6 +27,8 @@ var weather: WeatherState
 var height_agl := 0.0
 ## World wind velocity at the drone (m/s), for the HUD.
 var wind := Vector3.ZERO
+## On the ground, upright, still and throttle off for LAND_SETTLE seconds.
+var landed := false
 
 var camera_mount: Node3D
 var visual: Node3D
@@ -37,6 +41,7 @@ var _props: Array[Node3D] = []
 var _prop_speed := 0.0
 var _kill_y := -500.0
 var _time := 0.0
+var _settle := 0.0
 var _agl_tick := 0
 var _rng := RandomNumberGenerator.new()
 
@@ -125,6 +130,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			crashed.emit()
 	_prev_velocity = v
 	_time += dt
+	_update_landed(state, dt)
 	_apply_weather(state, dt)
 
 	if is_crashed or not armed:
@@ -162,6 +168,23 @@ func _integrate_manual(state: PhysicsDirectBodyState3D, dt: float) -> void:
 	var k := FlightMath.drag_coefficient(mass, spec.manual_thrust_to_weight, spec.manual_max_speed)
 	var v := state.linear_velocity
 	state.apply_central_force(thrust - v * v.length() * k)
+
+
+const LAND_SETTLE := 0.6
+
+
+func _update_landed(state: PhysicsDirectBodyState3D, dt: float) -> void:
+	# Contacts flicker while a body rests, so "on the ground" also accepts the
+	# ground ray reading the drone within a few cm of touching down.
+	var grounded := state.get_contact_count() > 0 or height_agl < spec.body_size.y * 0.5 + 0.15
+	var resting := not is_crashed and grounded \
+			and state.linear_velocity.length() < 0.4 and input.y <= 0.05 \
+			and state.transform.basis.y.dot(Vector3.UP) > 0.9
+	_settle = _settle + dt if resting else 0.0
+	var now := _settle >= LAND_SETTLE
+	if now != landed:
+		landed = now
+		landed_changed.emit.call_deferred(now)
 
 
 ## Wind drag (relative air velocity, more with rain) and lightning above

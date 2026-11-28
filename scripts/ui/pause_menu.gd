@@ -7,9 +7,13 @@ signal resume_requested
 signal reset_requested
 signal exit_requested
 signal restart_mission_requested
+## Swap to the previous/next drone (only while the drone is landed).
+signal swap_drone_requested(dir: int)
 
 ## Set by main while a race course exists.
 var course: RaceCourse
+## Set by main: returns true while the drone sits landed.
+var can_swap_drone := func() -> bool: return false
 
 
 func _ready() -> void:
@@ -47,6 +51,14 @@ func _ready() -> void:
 	cols.add_child(right)
 
 	var flight := add_card(left, "Flight", true)
+	add_cycler(flight, "Drone", func() -> String: return Game.drone_spec().display_name,
+		func(dir: int) -> void:
+			if can_swap_drone.call():
+				swap_drone_requested.emit(dir))
+	var swap_hint := make_label("Land the drone to swap it", 20, WARM)
+	swap_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	flight.add_child(swap_hint)
+	bind(func() -> void: swap_hint.visible = not can_swap_drone.call())
 	add_cycler(flight, "View", func() -> String: return GameEnums.VIEW_NAMES[Game.view_mode],
 			func(_dir: int) -> void: Game.cycle_view_mode())
 	add_cycler(flight, "Mode", func() -> String: return GameEnums.FLIGHT_NAMES[Game.flight_mode],
