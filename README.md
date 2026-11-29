@@ -205,7 +205,10 @@ tools/process_models.sh            # on Windows, run it from Git Bash
 The pipeline does the following:
 - Keeps map visuals at the **original** geometry. Map textures are capped at 4096 px and stored as WebP (quality 90) to keep the repo small. Godot re-compresses them to VRAM formats (ASTC 4×4 on Quest) on import anyway.
 - Splits each map into spatial chunks: 48–190 m cells, or 12 m for the cathedral.
-- Gives each chunk LOD0 (the original), LOD1 (50 %) and LOD2 (20 %).
+- Gives each chunk LOD0 (the original), LOD1 (50 %) and LOD2 (20 %). Before decimating, each LOD copy is welded and its open-edge vertices are pinned.
+  - **Welding:** photogrammetry arrives as one island per texture patch, and collapse decimation shrinks every island on its own. Without welding, the far terrain turned into "Swiss cheese" on the Quest presets.
+  - **Pinning:** the open-edge vertices include chunk borders, so neighbouring chunks keep meeting.
+  - `tests/test_lod_holes.gd` checks that no LOD adds open edges over LOD0.
 - Builds a merged collision mesh of up to 60k triangles. The mesh name ends in `-colonly`, so Godot imports it as a trimesh `StaticBody3D`.
 - Writes `assets/maps/*.glb`, `assets/drones/*.glb`, `assets/pilot/pilot.glb`, `assets/maps/manifest.json` and `assets/credits.json`, with each model's licence from `tools/sources.json`.
 
@@ -243,7 +246,7 @@ Choose **Graphics** in the menu or the pause menu.
 
 Foveated rendering is fixed at **High** (`xr/openxr/foveation_level=3`, dynamic): lower resolution at the lens edges, which saves GPU time.
 
-`MapLod` swaps the chunk LODs by distance using visibility ranges. Depth fog hides the view-distance cut-off.
+`MapLod` swaps the chunk LODs by distance using visibility ranges, with no hysteresis margins. With fade disabled, margins left whole chunks hidden on a stale "was in range" state. Depth fog hides the view-distance cut-off.
 `tests/lod_stats.gd` prints rendered triangles per preset. With the Medium preset, Manhattan renders about 95k triangles in a typical view, against 337k in the full map.
 
 Note on Manhattan: its source has one 4096×4096 photo atlas for the whole city, about 0.5 texture pixels per metre.
@@ -325,6 +328,7 @@ flatpak run --filesystem=$PWD org.godotengine.Godot --headless --path . --script
 - `test_weather_fx.gd`: rain, storm sky, bolts.
 - `test_race.gd`: ring logic, crossing math, records, and a full simulated run of the Valley course.
 - `test_measure.gd`: the measuring tape (text, clicks, pause-menu flow).
+- `test_lod_holes.gd`: LOD1/LOD2 chunks add no holes over LOD0 (open-edge length, per map).
 - `test_sky_bounds.gd`: the sky (SkyLook, weather tint and restore) and the map boundary (shape, hysteresis, in-game warning).
 - `test_landing.gd`: landing detection, the pilot walking over, and swapping drones (main scene).
 - `course_probe.gd` checks that every Valley ring opening and the straight path to the next ring are clear of terrain and buildings.

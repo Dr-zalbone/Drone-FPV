@@ -194,6 +194,20 @@ func _test_map_lod() -> void:
 	var r2 := MapLod.range_for(2, 2, sw, 1500.0, 50.0)
 	check(r0 == Vector2(0, sw[0]) and r1 == Vector2(sw[0], sw[1]) and r2 == Vector2(sw[1], 1550.0), "contiguous ranges")
 	check(MapLod.range_for(0, 0, sw, 1500.0, 50.0) == Vector2(0, 1550.0), "single-LOD chunk spans to view distance")
+	# No hysteresis: margins let chunks stay hidden on a stale state (holes).
+	var lod_root := Node3D.new()
+	for lv in 3:
+		var mi := MeshInstance3D.new()
+		mi.name = "m_chunk_0_0_lod%d" % lv
+		mi.mesh = BoxMesh.new()
+		lod_root.add_child(mi)
+	MapLod.apply(lod_root, 48.0, 0.6, 700.0)
+	var no_margin := true
+	for c in lod_root.get_children():
+		var gi := c as GeometryInstance3D
+		no_margin = no_margin and gi.visibility_range_begin_margin == 0.0 and gi.visibility_range_end_margin == 0.0
+	check(no_margin, "no visibility range margins")
+	lod_root.free()
 
 
 func _test_facade_detail() -> void:

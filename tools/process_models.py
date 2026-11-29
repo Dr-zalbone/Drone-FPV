@@ -43,6 +43,13 @@ CHUNK_MIN_SIZE = 48.0
 # Discrete LODs per chunk: LOD0 = original, then these triangle ratios.
 # The game swaps them by distance (visibility ranges), see main.gd _apply_quality.
 LOD_RATIOS = (0.5, 0.2)
+# Before decimating an LOD copy, vertices closer than this (fraction of the
+# chunk size) are welded: photogrammetry arrives split into one island per
+# texture patch, and collapse decimation shrinks every island on its own,
+# leaving the terrain full of holes ("swiss cheese"). Chunk-border and other
+# open-edge vertices are then pinned so neighbouring chunks keep meeting.
+LOD_WELD_FRACTION = 1e-5
+LOD_PIN_GROUP = "lod_pin"
 LOD_MIN_TRIS = 400  # smaller chunks only get LOD0
 # Map textures: originals up to this size (4096 = ASTC 4x4 ~21 MB with mips on
 # Quest), exported as lossy WebP to keep the repo small. Godot re-compresses to
@@ -206,8 +213,9 @@ def tri_count(obj):
     return sum(max(len(p.vertices) - 2, 0) for p in obj.data.polygons)
 
 
-def apply_decimate(obj, ratio):
-    """Collapse-decimate one object in place (keeps UVs/materials)."""
+def apply_decimate(obj, ratio, pin_group=None):
+    """Collapse-decimate one object in place (keeps UVs/materials).
+    pin_group: vertex group whose vertices (weight 1) are kept in place."""
     if ratio >= 0.999:
         return
     if obj.data.users > 1:
@@ -216,6 +224,12 @@ def apply_decimate(obj, ratio):
     mod.decimate_type = "COLLAPSE"
     mod.ratio = max(ratio, 0.01)
     mod.use_collapse_triangulate = True
+    if pin_group and pin_group in obj.vertex_groups:
+        # Decimate treats low weights as expensive to collapse; inverted, the
+        # pinned vertices (weight 1) become the ones it avoids.
+        mod.vertex_group = pin_group
+        mod.invert_vertex_group = True
+        mod.vertex_group_factor = 1000.0
     depsgraph = bpy.context.evaluated_depsgraph_get()
     evaluated = obj.evaluated_get(depsgraph)
     new_mesh = bpy.data.meshes.new_from_object(evaluated)
@@ -224,6 +238,28 @@ def apply_decimate(obj, ratio):
     obj.data = new_mesh
     if old.users == 0:
         bpy.data.meshes.remove(old)
+
+
+def weld_and_pin(obj, dist, group_name):
+    """Weld duplicate vertices (UV / normal splits keep their per-corner data)
+    and put every vertex on an open edge (chunk borders, real holes) in a
+    vertex group so decimation leaves the outline alone. Returns
+    (vertices welded, vertices pinned)."""
+    if obj.data.users > 1:
+        obj.data = obj.data.copy()
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    before = len(bm.verts)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist)
+    welded = before - len(bm.verts)
+    bm.verts.ensure_lookup_table()
+    pinned = [v.index for v in bm.verts if any(e.is_boundary for e in v.link_edges)]
+    bm.to_mesh(obj.data)
+    bm.free()
+    group = obj.vertex_groups.get(group_name) or obj.vertex_groups.new(name=group_name)
+    if pinned:
+        group.add(pinned, 1.0, "REPLACE")
+    return welded, len(pinned)
 
 
 def merge_by_distance(obj, dist):
@@ -338,7 +374,9 @@ def chunk_visuals(objects, asset_id, cell_size=None, make_lods=True):
                 lod.name = obj.name[:-1] + str(level)
                 lod.data.name = lod.name
                 bpy.context.scene.collection.objects.link(lod)
-                apply_decimate(lod, ratio)
+                weld_and_pin(lod, cell * LOD_WELD_FRACTION, LOD_PIN_GROUP)
+                apply_decimate(lod, ratio, LOD_PIN_GROUP)
+                lod.vertex_groups.clear()
                 lod_count += 1
     print(f"   chunks: {len(chunks)} ({cell:.0f} m cells), LOD meshes: {lod_count}")
     return chunks, cell

@@ -93,8 +93,6 @@
     "chunks": 6,
     "chunk_size": 48.0,
     "lods": true,
-    "unshaded": true,
-    "surround": "ground",
     "spawn": [
       10.0,
       17.1,
@@ -103,7 +101,9 @@
     "spawn_face": [
       57.0,
       -54.0
-    ]
+    ],
+    "unshaded": true,
+    "surround": "ground"
   },
   {
     "id": "lakeside_exterior_scene",
@@ -173,8 +173,6 @@
     "chunks": 25,
     "chunk_size": 48.0,
     "lods": true,
-    "unshaded": true,
-    "surround": "ground",
     "spawn": [
       -85.0,
       6.33,
@@ -183,7 +181,9 @@
     "spawn_face": [
       -11.0,
       -13.0
-    ]
+    ],
+    "unshaded": true,
+    "surround": "ground"
   },
   {
     "id": "new_york_city_manhattan",

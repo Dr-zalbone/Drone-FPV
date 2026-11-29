@@ -8,7 +8,13 @@ extends RefCounted
 const BASE_SWITCH := 3.0  # LOD0 -> LOD1 at 3 chunk widths ...
 const MIN_SWITCH := 250.0  # ... but never closer than this (metres)
 const LOD2_FACTOR := 2.5  # LOD1 -> LOD2 at 2.5x the first switch
-const HYSTERESIS := 0.05
+## No hysteresis margins: with fade disabled, Godot keeps a per-instance
+## "was in range" state that only updates while the chunk is being culled, so
+## margins let whole chunks stay hidden after the camera moves or turns
+## (holes in the terrain, worst on the Quest presets' short LOD distances).
+## Adjacent LOD levels share their switch distance exactly, so there is
+## never a gap without them.
+const HYSTERESIS := 0.0
 
 
 ## Switch distances [LOD0->1, LOD1->2] for a chunk size and quality multiplier.
