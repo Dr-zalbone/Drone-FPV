@@ -123,3 +123,12 @@ static func set_surround_fade(surround: Node, begin: float, end: float) -> void:
 		var mat := mi.material_override as ShaderMaterial
 		mat.set_shader_parameter(&"fade_begin", begin)
 		mat.set_shader_parameter(&"fade_end", end)
+
+
+## Colours a surround plane fades into: the sky's below-horizon colours.
+static func set_surround_sky(surround: Node, haze: Color, land: Color) -> void:
+	var mi := surround.get_node_or_null("SurroundMesh") as MeshInstance3D
+	if mi and mi.material_override is ShaderMaterial:
+		var mat := mi.material_override as ShaderMaterial
+		mat.set_shader_parameter(&"haze_color", haze)
+		mat.set_shader_parameter(&"land_color", land)

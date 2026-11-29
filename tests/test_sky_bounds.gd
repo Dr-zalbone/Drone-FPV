@@ -100,6 +100,12 @@ func _test_in_game() -> void:
 	check(boundary != null and boundary.is_inside_tree(), "boundary added to the map")
 	var drone: Node3D = main._drone
 	check(boundary.outside_by(drone.global_position) == 0.0, "drone starts in bounds")
+	var sky: SkyLook = main._env.sky.sky_material
+	var ground_mat := (main._surround.get_node("SurroundMesh") as MeshInstance3D).material_override as ShaderMaterial
+	check(ground_mat.get_shader_parameter(&"haze_color") == sky.ground_horizon_color, "ground fades into the sky's haze")
+	check(ground_mat.get_shader_parameter(&"land_color") == sky.ground_bottom_color, "ground fades into the sky's far land")
+	check(sky.ground_bottom_color == WorldBuilder.far_land_color("ground", false), "far land colour for a ground map")
+	check(is_equal_approx(ground_mat.get_shader_parameter(&"fade_end"), main._env.fog_depth_end), "plane fade matches depth fog")
 	var hud: Node = main.rig.hud
 	main._check_bounds(0.016)
 	check(not main._out_of_bounds, "no warning at spawn")

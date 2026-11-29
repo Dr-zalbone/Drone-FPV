@@ -198,6 +198,8 @@ func _apply_weather() -> void:
 		_boundary.set_fog_color(_env.fog_light_color)
 	if _surround and _env:
 		MapDressing.set_surround_fade(_surround, _env.fog_depth_begin, _env.fog_depth_end)
+		var sky := _env.sky.sky_material
+		MapDressing.set_surround_sky(_surround, sky.get(&"ground_horizon_color"), sky.get(&"ground_bottom_color"))
 	if _drone:
 		var calm := w.wind_speed <= 0.0 and w.gust_speed <= 0.0 and not w.thunderstorm and not w.is_raining()
 		_drone.weather = null if calm else w

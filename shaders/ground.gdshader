@@ -1,7 +1,7 @@
 shader_type spatial;
 // Flat land around a map (MapDressing "ground" surround). Own distance fade
-// instead of depth fog: into the sky's below-horizon colour (sky_haze /
-// sky_land globals, set by SkyLook), so the far-plane cut-off leaves no seam.
+// instead of depth fog: into the sky's below-horizon colour (haze_color /
+// land_color), so the far-plane cut-off leaves no seam.
 render_mode fog_disabled;
 
 uniform vec4 ground_color : source_color = vec4(0.36, 0.42, 0.3, 1.0);
@@ -9,13 +9,11 @@ uniform sampler2D detail : source_color, filter_linear_mipmap_anisotropic, repea
 uniform float detail_scale = 0.02;   // tiles per metre
 uniform float fade_begin = 300.0;
 uniform float fade_end = 1000.0;
-global uniform vec4 sky_haze;
-global uniform vec4 sky_land;
-
-// Global colours arrive as sRGB (no source_color hint on globals).
-vec3 to_linear(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-}
+// The sky's below-horizon colours (SkyLook ground_horizon / ground_bottom),
+// set by MapDressing.set_surround_sky(). source_color, like the sky's own
+// uniforms, so both convert the same way in every renderer.
+uniform vec4 haze_color : source_color = vec4(0.72, 0.8, 0.9, 1.0);
+uniform vec4 land_color : source_color = vec4(0.52, 0.6, 0.55, 1.0);
 
 varying vec3 world_pos;
 
@@ -30,6 +28,6 @@ void fragment() {
 	float fade = smoothstep(fade_begin, fade_end, dist);
 	vec3 tex = texture(detail, world_pos.xz * detail_scale).rgb;
 	ALBEDO = ground_color.rgb * tex * (1.0 - fade);
-	EMISSION = mix(to_linear(sky_haze.rgb), to_linear(sky_land.rgb), smoothstep(0.0, 0.35, -el)) * fade;
+	EMISSION = mix(haze_color.rgb, land_color.rgb, smoothstep(0.0, 0.35, -el)) * fade;
 	ROUGHNESS = 1.0;
 }

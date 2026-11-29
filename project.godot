@@ -135,14 +135,3 @@ openxr/foveation_level=3
 openxr/foveation_dynamic=true
 shaders/enabled=true
 openxr/enabled.windows=false
-
-[shader_globals]
-
-sky_haze={
-"type": "color",
-"value": Color(0.72, 0.8, 0.9, 1)
-}
-sky_land={
-"type": "color",
-"value": Color(0.52, 0.6, 0.55, 1)
-}

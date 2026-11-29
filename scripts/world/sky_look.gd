@@ -20,14 +20,12 @@ var ground_horizon_color := Color(0.72, 0.8, 0.9):
 	set(v):
 		ground_horizon_color = v
 		set_shader_parameter(&"ground_horizon_color", v)
-		RenderingServer.global_shader_parameter_set(&"sky_haze", v)
 ## Hazy far land seen looking down past the far plane (see
 ## WorldBuilder.set_far_land); the surround planes fade into it too.
 var ground_bottom_color := Color(0.52, 0.6, 0.55):
 	set(v):
 		ground_bottom_color = v
 		set_shader_parameter(&"ground_bottom_color", v)
-		RenderingServer.global_shader_parameter_set(&"sky_land", v)
 ## Sun glow radius in degrees; 0 hides the sun.
 var sun_angle_max := 30.0:
 	set(v):

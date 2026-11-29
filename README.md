@@ -147,7 +147,7 @@ Maps with `surround` in their manifest entry get a sea or ground plane out to th
   - A sun disc with glow, sitting 28° up so it shows without looking straight up.
   - A cloud layer projected onto a flat ceiling. Weather sets the cloud cover, and storms turn the clouds grey.
   - Three layers of hazy mountain ridges on the horizon.
-- **Past the far plane:** the sky shows hazy land, or sea on sea maps. The ground and sea planes fade into that same colour (`ground.gdshader`, `sea.gdshader`, through the `sky_haze` / `sky_land` shader globals), so there is no seam.
+- **Past the far plane:** the sky shows hazy land, or sea on sea maps. The ground and sea planes fade into that same colour (`ground.gdshader`, `sea.gdshader`; `MapDressing.set_surround_sky` keeps their colours in step with the sky), so there is no seam.
 - **Edge fog** (`MapBoundary`): a fog bank around each map, a rounded rectangle just outside its footprint, hides where the scan ends. It is thick at the ground, thins upwards, and turns see-through close to the camera.
 - **Bounds:** the playable area is the inside of that fog bank, up to a ceiling of at least 150 m above the map's top.
   - Outside it, the HUD warns "OUT OF BOUNDS / TOO HIGH - turn back" every 2 s with the distance.
