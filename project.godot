@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Drone FPV"
 config/description="Drone FPV VR simulator for Meta Quest 3S"
-config/version="5.4"
+config/version="5.5"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
@@ -135,3 +135,14 @@ openxr/foveation_level=3
 openxr/foveation_dynamic=true
 shaders/enabled=true
 openxr/enabled.windows=false
+
+[shader_globals]
+
+sky_haze={
+"type": "color",
+"value": Color(0.72, 0.8, 0.9, 1)
+}
+sky_land={
+"type": "color",
+"value": Color(0.52, 0.6, 0.55, 1)
+}

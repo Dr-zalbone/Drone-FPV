@@ -39,6 +39,13 @@ var _kill_y := -500.0
 var tape: MeasureTape
 ## Paused with the measuring tape out instead of the pause panel.
 var _measuring := false
+## Edge of the playable area (fog bank + out-of-bounds warning).
+var _boundary: MapBoundary
+var _surround: Node3D
+var _out_of_bounds := false
+var _oob_toast_timer := 0.0
+## Seconds between repeats of the out-of-bounds warning.
+const OOB_REPEAT := 2.0
 
 
 func _ready() -> void:
@@ -187,6 +194,10 @@ func _apply_weather() -> void:
 		_weather_fx.setup(_env, _sun)
 		_weather_fx.apply(w)
 		_fx_on = true
+	if _boundary and _env:
+		_boundary.set_fog_color(_env.fog_light_color)
+	if _surround and _env:
+		MapDressing.set_surround_fade(_surround, _env.fog_depth_begin, _env.fog_depth_end)
 	if _drone:
 		var calm := w.wind_speed <= 0.0 and w.gust_speed <= 0.0 and not w.thunderstorm and not w.is_raining()
 		_drone.weather = null if calm else w
@@ -207,6 +218,8 @@ func _enter_lobby() -> void:
 	state = State.MENU
 	get_tree().paused = false
 	_set_night(false)
+	if _env:
+		WorldBuilder.set_far_land(_env, "ground", false)
 	_lobby = WorldBuilder.make_lobby()
 	_world.add_child(_lobby)
 	rig.enter_lobby(Transform3D.IDENTITY)
@@ -313,6 +326,24 @@ func _physics_process(delta: float) -> void:
 			var pos := _drone.global_position
 			_course.update_racer(_prev_drone_pos, pos, delta)
 			_prev_drone_pos = pos
+		if _boundary:
+			_check_bounds(delta)
+
+
+## Warns while the drone is outside the map boundary or above its ceiling.
+func _check_bounds(delta: float) -> void:
+	var pos := _drone.global_position
+	var was_out := _out_of_bounds
+	_out_of_bounds = MapBoundary.next_out_state(_boundary.edge_ratio(pos), pos.y > _boundary.ceiling, was_out)
+	if _out_of_bounds:
+		_oob_toast_timer -= delta
+		if not was_out or _oob_toast_timer <= 0.0:
+			_oob_toast_timer = OOB_REPEAT
+			var what := "TOO HIGH" if pos.y > _boundary.ceiling else "OUT OF BOUNDS"
+			rig.hud.toast("%s
+Turn back - %d m" % [what, ceili(_boundary.outside_by(pos))], OOB_REPEAT + 0.2)
+	elif was_out:
+		rig.hud.toast("Back in bounds", 1.5)
 
 
 func _finish_loading(map: Node3D, entry: Dictionary) -> void:
@@ -325,6 +356,8 @@ func _finish_loading(map: Node3D, entry: Dictionary) -> void:
 	_map.name = "Map"
 	_clear_weather()
 	_set_night(entry.get("night", false))
+	if _env:
+		WorldBuilder.set_far_land(_env, entry.get("surround", "ground"), _night)
 	if entry.get("facade_detail", false):
 		FacadeDetail.apply(_map)
 	elif entry.get("unshaded", false):
@@ -353,7 +386,8 @@ func _finish_loading(map: Node3D, entry: Dictionary) -> void:
 		pilot_xf = WorldBuilder.find_pilot_spawn(space, bounds, entry.get("spawn_low", false))
 	if entry.has("surround"):
 		var radius := Vector2(bounds.size.x, bounds.size.z).length() + 5000.0
-		_map.add_child(MapDressing.make_surround(entry.surround, surround_y, bounds.get_center(), radius))
+		_surround = MapDressing.make_surround(entry.surround, surround_y, bounds.get_center(), radius)
+		_map.add_child(_surround)
 		await get_tree().physics_frame
 
 	var spec := Game.drone_spec()
@@ -372,6 +406,9 @@ func _finish_loading(map: Node3D, entry: Dictionary) -> void:
 	_pilot.global_transform = pilot_xf
 
 	_kill_y = bounds.position.y - 100.0
+	_boundary = MapBoundary.build(bounds, surround_y if entry.has("surround") else bounds.position.y)
+	_map.add_child(_boundary)
+	_out_of_bounds = false
 	_make_drone(spec, drone_xf)
 	_prev_drone_pos = drone_xf.origin
 	if entry.get("scene", "") == "" and Game.mission_enabled:
@@ -504,6 +541,9 @@ func _exit_to_menu() -> void:
 	if _map:
 		_map.queue_free()
 		_map = null
+	_boundary = null
+	_surround = null
+	_out_of_bounds = false
 	_enter_lobby()
 	_apply_quality()
 

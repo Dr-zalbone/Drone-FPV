@@ -35,7 +35,8 @@ var follow_target: Node3D
 ## Original look captured in setup().
 var _env: Environment
 var _sun: DirectionalLight3D
-var _sky_mat: ProceduralSkyMaterial
+## ProceduralSkyMaterial or SkyLook (same property names; set() / get()).
+var _sky_mat: Material
 var _o_sky_top := Color.BLACK
 var _o_sky_horizon := Color.BLACK
 var _o_ground_horizon := Color.BLACK
@@ -96,12 +97,12 @@ func setup(env: Environment, sun: DirectionalLight3D) -> void:
 	_sun = sun
 	_sky_mat = null
 	if env != null and env.sky != null:
-		_sky_mat = env.sky.sky_material as ProceduralSkyMaterial
+		_sky_mat = env.sky.sky_material
 	if _sky_mat != null:
-		_o_sky_top = _sky_mat.sky_top_color
-		_o_sky_horizon = _sky_mat.sky_horizon_color
-		_o_ground_horizon = _sky_mat.ground_horizon_color
-		_o_ground_bottom = _sky_mat.ground_bottom_color
+		_o_sky_top = _sky_mat.get(&"sky_top_color")
+		_o_sky_horizon = _sky_mat.get(&"sky_horizon_color")
+		_o_ground_horizon = _sky_mat.get(&"ground_horizon_color")
+		_o_ground_bottom = _sky_mat.get(&"ground_bottom_color")
 		_cur_top = _o_sky_top
 		_cur_horizon = _o_sky_horizon
 	if _env != null:
@@ -117,6 +118,8 @@ func setup(env: Environment, sun: DirectionalLight3D) -> void:
 func apply(state: WeatherState) -> void:
 	var w := state if state != null else WeatherState.new()
 	_apply_look(_darkness(w))
+	if _sky_mat is SkyLook:
+		(_sky_mat as SkyLook).cloud_coverage = SkyLook.coverage_for(w.cloud_cover)
 	_wind = w.wind_direction() * w.wind_speed
 	_update_rain(rain_amount(w.rain_mm_h))
 	if w.thunderstorm and not _ambient_on:
@@ -205,10 +208,14 @@ func _apply_look(dark: float) -> void:
 	if _sky_mat != null:
 		_cur_top = storm_tint(_o_sky_top, dark)
 		_cur_horizon = storm_tint(_o_sky_horizon, dark)
-		_sky_mat.sky_top_color = _cur_top
-		_sky_mat.sky_horizon_color = _cur_horizon
-		_sky_mat.ground_horizon_color = storm_tint(_o_ground_horizon, dark)
-		_sky_mat.ground_bottom_color = storm_tint(_o_ground_bottom, dark)
+		_sky_mat.set(&"sky_top_color", _cur_top)
+		_sky_mat.set(&"sky_horizon_color", _cur_horizon)
+		_sky_mat.set(&"ground_horizon_color", storm_tint(_o_ground_horizon, dark))
+		_sky_mat.set(&"ground_bottom_color", storm_tint(_o_ground_bottom, dark))
+		if _sky_mat is SkyLook:
+			(_sky_mat as SkyLook).storm = dark
+			if dark == 0.0:
+				(_sky_mat as SkyLook).cloud_coverage = SkyLook.CLEAR_COVERAGE
 	if _env != null:
 		_env.ambient_light_energy = _o_ambient * lerpf(1.0, 0.55, dark)
 		_env.fog_light_color = storm_tint(_o_fog_color, dark)
@@ -420,13 +427,13 @@ func _update_flash(delta: float) -> void:
 	if _sky_mat != null:
 		if _flash > 0.0:
 			var k := _flash * 0.35
-			_sky_mat.sky_top_color = _cur_top.lerp(FLASH_SKY, k)
-			_sky_mat.sky_horizon_color = _cur_horizon.lerp(FLASH_SKY, k)
+			_sky_mat.set(&"sky_top_color", _cur_top.lerp(FLASH_SKY, k))
+			_sky_mat.set(&"sky_horizon_color", _cur_horizon.lerp(FLASH_SKY, k))
 			_sky_flashing = true
 		elif _sky_flashing:
 			_sky_flashing = false
-			_sky_mat.sky_top_color = _cur_top
-			_sky_mat.sky_horizon_color = _cur_horizon
+			_sky_mat.set(&"sky_top_color", _cur_top)
+			_sky_mat.set(&"sky_horizon_color", _cur_horizon)
 
 
 func _update_ambient(delta: float) -> void:

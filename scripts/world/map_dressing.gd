@@ -108,10 +108,18 @@ static func _sea_material() -> Material:
 
 
 static func _ground_material() -> Material:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = GROUND_COLOR
-	mat.albedo_texture = _detail_noise(0.03, false)
-	mat.uv1_scale = Vector3(400, 400, 1)
-	mat.roughness = 1.0
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/ground.gdshader")
+	mat.set_shader_parameter(&"ground_color", GROUND_COLOR)
+	mat.set_shader_parameter(&"detail", _detail_noise(0.03, false))
 	return mat
+
+
+## Distance fade of a surround plane (into the sky's far land), matched to the
+## depth fog that fades the map itself.
+static func set_surround_fade(surround: Node, begin: float, end: float) -> void:
+	var mi := surround.get_node_or_null("SurroundMesh") as MeshInstance3D
+	if mi and mi.material_override is ShaderMaterial:
+		var mat := mi.material_override as ShaderMaterial
+		mat.set_shader_parameter(&"fade_begin", begin)
+		mat.set_shader_parameter(&"fade_end", end)

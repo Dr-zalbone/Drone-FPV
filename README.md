@@ -141,6 +141,18 @@ The pilot starts on a **lookout**: a raised, flat spot with a wide view near the
 The Cathedral's lighting is baked into its **emissive** texture (it has no base colour). With `unshaded`, `MapDressing` uses that texture as the colour, as Sketchfab shows it; lit, it would render almost white.
 Maps with `surround` in their manifest entry get a sea or ground plane out to the horizon, so there is no grey void past the scanned area (`MapDressing`).
 
+### Sky, edge fog and bounds
+
+- **Sky** (`shaders/sky.gdshader`, `SkyLook`):
+  - A sun disc with glow, sitting 28° up so it shows without looking straight up.
+  - A cloud layer projected onto a flat ceiling. Weather sets the cloud cover, and storms turn the clouds grey.
+  - Three layers of hazy mountain ridges on the horizon.
+- **Past the far plane:** the sky shows hazy land, or sea on sea maps. The ground and sea planes fade into that same colour (`ground.gdshader`, `sea.gdshader`, through the `sky_haze` / `sky_land` shader globals), so there is no seam.
+- **Edge fog** (`MapBoundary`): a fog bank around each map, a rounded rectangle just outside its footprint, hides where the scan ends. It is thick at the ground, thins upwards, and turns see-through close to the camera.
+- **Bounds:** the playable area is the inside of that fog bank, up to a ceiling of at least 150 m above the map's top.
+  - Outside it, the HUD warns "OUT OF BOUNDS / TOO HIGH - turn back" every 2 s with the distance.
+  - It says "Back in bounds" once you return. Nothing stops the drone.
+
 ## Map scale
 
 Scanned maps come in arbitrary units. Models built from drone video carry no real-world scale at all. Each map's `scale` in `tools/process_models.py` is therefore set from real references, and at least two references must agree:
@@ -153,7 +165,7 @@ Scanned maps come in arbitrary units. Models built from drone video carry no rea
 | Manhattan | ×180 | 40 Wall Street's tip, 283 m real, and Castle Clinton to the Alfred E. Smith Houses, 1.7 km real, both gave ×0.72 of the old ×250. |
 | Batalha | ×135 | Church length about 80 m and nave about 32.5 m. |
 | Kokura | ×0.65 | Keep with its stone base, 47.5 m real, measured 73 units. |
-| Loarre | ×1 | Wall towers 3–4 m across (real 3.2–4.5 m). Outer wall loop 170–200 m (real 172–200 m). |
+| Loarre | ×1 | Wall towers 3–4 m across (real 3.2–4.5 m). Outer wall loop 170–200 m (real 172 m). Keep top 18–27 m above the ground around it (real ~22 m). The castle is genuinely compact. |
 | Osaka | ×12 | Tower floors about 4.8 m and rooftop helipad about 16 m disagree only slightly, around ×1 of the current scale. |
 
 `tools/survey_map.gd` renders orthographic top and side views with a labelled metre grid for this. It needs a window: `godot --path . --script res://tools/survey_map.gd -- <map_id> <out_dir> [scale] [cx cz half]`.
@@ -313,6 +325,7 @@ flatpak run --filesystem=$PWD org.godotengine.Godot --headless --path . --script
 - `test_weather_fx.gd`: rain, storm sky, bolts.
 - `test_race.gd`: ring logic, crossing math, records, and a full simulated run of the Valley course.
 - `test_measure.gd`: the measuring tape (text, clicks, pause-menu flow).
+- `test_sky_bounds.gd`: the sky (SkyLook, weather tint and restore) and the map boundary (shape, hysteresis, in-game warning).
 - `test_landing.gd`: landing detection, the pilot walking over, and swapping drones (main scene).
 - `course_probe.gd` checks that every Valley ring opening and the straight path to the next ring are clear of terrain and buildings.
 - `screenshot_ui.gd` and `render_drones.gd` need a window. They save menu, loading, storm and drone images: `-- <out_dir>`.

@@ -17,24 +17,39 @@ static func fog_color(night: bool) -> Color:
 
 ## Switches the shared sky, ambient light and sun between day and night.
 static func apply_sky(env: Environment, sun: DirectionalLight3D, night: bool) -> void:
-	var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
-	sky_mat.sky_top_color = NIGHT_SKY_TOP if night else DAY_SKY_TOP
-	sky_mat.sky_horizon_color = fog_color(night)
-	sky_mat.ground_horizon_color = fog_color(night)
-	sky_mat.ground_bottom_color = fog_color(night)
-	sky_mat.sun_angle_max = 0.0 if night else 30.0
+	# SkyLook or ProceduralSkyMaterial: same property names.
+	var sky_mat := env.sky.sky_material
+	sky_mat.set(&"sky_top_color", NIGHT_SKY_TOP if night else DAY_SKY_TOP)
+	sky_mat.set(&"sky_horizon_color", fog_color(night))
+	sky_mat.set(&"ground_horizon_color", fog_color(night))
+	sky_mat.set(&"sun_angle_max", 0.0 if night else 30.0)
+	if sky_mat is SkyLook:
+		(sky_mat as SkyLook).night = 1.0 if night else 0.0
 	env.ambient_light_energy = 0.25 if night else 0.8
 	sun.light_energy = 0.12 if night else 1.1
 
 
+## Colour of the hazy land (or sea) past the far plane for a map's surround.
+static func far_land_color(surround: String, night: bool) -> Color:
+	var base := MapDressing.SEA_COLOR if surround == "sea" else MapDressing.GROUND_COLOR
+	var c := base.lerp(fog_color(night), 0.45)
+	return c.darkened(0.8) if night else c
+
+
+## Sets the sky's below-horizon land colour; call before WeatherFx.setup().
+static func set_far_land(env: Environment, surround: String, night: bool) -> void:
+	env.sky.sky_material.set(&"ground_bottom_color", far_land_color(surround, night))
+
+
 static func make_environment() -> Array[Node]:
-	var sky_mat := ProceduralSkyMaterial.new()
+	# Sun, clouds and distant mountains (shaders/sky.gdshader).
+	var sky_mat := SkyLook.new()
 	sky_mat.sky_top_color = DAY_SKY_TOP
-	sky_mat.sky_horizon_color = Color(0.72, 0.8, 0.9)
+	sky_mat.sky_horizon_color = FOG_COLOR
 	# Below the horizon the sky shows past the camera's far plane (beyond the
 	# fogged map / surround plane), so it uses the fog colour: no grey band.
 	sky_mat.ground_horizon_color = FOG_COLOR
-	sky_mat.ground_bottom_color = FOG_COLOR
+	sky_mat.ground_bottom_color = far_land_color("ground", false)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -53,7 +68,8 @@ static func make_environment() -> Array[Node]:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-50, -35, 0)
+	# 28 degrees up: low enough to see the sun disc without craning upwards.
+	sun.rotation_degrees = Vector3(-28, -35, 0)
 	sun.light_energy = 1.1
 	# Shadows are expensive on Quest; drones read fine without them.
 	sun.shadow_enabled = false
